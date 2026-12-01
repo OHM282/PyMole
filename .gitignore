@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.pyo
+*.rar
+*.zip
+*.bak
+.DS_Store
+Thumbs.db
+*_last_settings.json
+*_config_backup.json

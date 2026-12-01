@@ -1,0 +1,172 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="P13 Auto Chamber - Electrical Chamber Void, Depth &amp; SCD Sync"
+        Height="740" Width="1260" MinHeight="560" MinWidth="960"
+        WindowStartupLocation="CenterScreen"
+        Background="#F4F5F7" FontFamily="Segoe UI" FontSize="12">
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Background="#1B365D" CornerRadius="6" Padding="16,12" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="#0EA5E9" CornerRadius="3" Padding="7,2" Margin="0,0,10,0">
+                            <TextBlock Text="AUTO CHAMBER" Foreground="White" FontSize="12" FontWeight="Bold"/>
+                        </Border>
+                        <TextBlock Text="ระบบสแกนท่อ เจาะรูบ่อ ปรับความลึก &amp; Sync Schedule อัตโนมัติ"
+                                   Foreground="White" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="Instance-Driven Electrical Equipment: สแกนท่อ Extend ท่อชนผิวใน เจาะรูบ่อ ปรับความลึก และ Sync SCD อัตโนมัติ"
+                               Foreground="#CBD5E1" FontSize="11" Margin="0,4,0,0"/>
+                </StackPanel>
+                <Border Grid.Column="1" Background="#0F172A" CornerRadius="4" Padding="10,5" VerticalAlignment="Center">
+                    <TextBlock x:Name="lbl_doc_name" Text="Active Model" Foreground="#E2E8F0" FontSize="11" FontWeight="SemiBold"/>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Settings Bar -->
+        <Border Grid.Row="1" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,10">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Margin="0,0,18,0" VerticalAlignment="Center">
+                    <TextBlock Text="ก้นบ่อถึงขอบล่างท่อต่ำสุด ≥ (mm):" Foreground="#334155" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox x:Name="txt_clearance_mm" Text="300" Width="60" Padding="5,3" VerticalContentAlignment="Center" BorderBrush="#CBD5E1"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                    <TextBlock Text="ความลึกเริ่มต้น ≥ (mm):" Foreground="#334155" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox x:Name="txt_min_depth_mm" Text="950" Width="55" Padding="5,3" VerticalContentAlignment="Center" BorderBrush="#CBD5E1"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                    <TextBlock Text="ปัดความลึกบ่อ Step (mm):" Foreground="#334155" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="cmb_step_mm" Width="75" SelectedIndex="0" IsEditable="True" VerticalContentAlignment="Center">
+                        <ComboBoxItem Content="250"/>
+                        <ComboBoxItem Content="50"/>
+                        <ComboBoxItem Content="100"/>
+                        <ComboBoxItem Content="1"/>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,18,0" VerticalAlignment="Center">
+                    <TextBlock Text="ระยะค้นหาท่อรอบผนัง (mm):" Foreground="#334155" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox x:Name="txt_tol_mm" Text="50" Width="60" Padding="5,3" VerticalContentAlignment="Center" BorderBrush="#CBD5E1"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,18,0" VerticalAlignment="Center">
+                    <TextBlock Text="เผื่อรูท่อ + (mm):" Foreground="#334155" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox x:Name="txt_pad_mm" Text="0" Width="55" Padding="5,3" VerticalContentAlignment="Center" BorderBrush="#CBD5E1"/>
+                </StackPanel>
+                <Button x:Name="btn_scan" Content="🔍 Scan &amp; Preview" Background="#1D4ED8" Foreground="White" FontWeight="Bold"
+                        Padding="14,6" BorderThickness="0" Cursor="Hand" Margin="6,0,0,0"/>
+            </WrapPanel>
+        </Border>
+
+        <!-- KPI Cards -->
+        <Grid Grid.Row="2" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,8">
+                <StackPanel>
+                    <TextBlock Text="CHAMBERS FOUND" FontSize="10" FontWeight="Bold" Foreground="#64748B"/>
+                    <TextBlock x:Name="lbl_kpi_total" Text="0" FontSize="22" FontWeight="Bold" Foreground="#1E293B"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="12,8">
+                <StackPanel>
+                    <TextBlock Text="NEED SYNC / UPDATE" FontSize="10" FontWeight="Bold" Foreground="#1D4ED8"/>
+                    <TextBlock x:Name="lbl_kpi_update" Text="0" FontSize="22" FontWeight="Bold" Foreground="#1D4ED8"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="4" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="6" Padding="12,8">
+                <StackPanel>
+                    <TextBlock Text="TOP CLEARANCE WARNING" FontSize="10" FontWeight="Bold" Foreground="#D97706"/>
+                    <TextBlock x:Name="lbl_kpi_warn" Text="0" FontSize="22" FontWeight="Bold" Foreground="#D97706"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="6" Background="#F0FDF4" BorderBrush="#BBF7D0" BorderThickness="1" CornerRadius="6" Padding="12,8">
+                <StackPanel>
+                    <TextBlock Text="ALREADY SYNCED" FontSize="10" FontWeight="Bold" Foreground="#16A34A"/>
+                    <TextBlock x:Name="lbl_kpi_ok" Text="0" FontSize="22" FontWeight="Bold" Foreground="#16A34A"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Status Banner -->
+        <Border x:Name="banner_box" Grid.Row="3" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,10">
+            <TextBlock x:Name="lbl_status" Text="กด Scan &amp; Preview เพื่อตรวจสอบบ่อและท่อ Conduit รอบบ่อ" Foreground="#1E40AF" FontWeight="SemiBold"/>
+        </Border>
+
+        <!-- DataGrid -->
+        <DataGrid x:Name="dg_chambers" Grid.Row="4" AutoGenerateColumns="False" IsReadOnly="True"
+                  Background="White" BorderBrush="#CBD5E1" BorderThickness="1"
+                  RowHeight="34" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                  HorizontalGridLinesBrush="#F1F5F9" SelectionMode="Single">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Number" Binding="{Binding Number}" Width="80" FontWeight="Bold"/>
+                <DataGridTextColumn Header="System" Binding="{Binding SystemName}" Width="85"/>
+                <DataGridTextColumn Header="Old Depth" Binding="{Binding OldDepthStr}" Width="85"/>
+                <DataGridTextColumn Header="New Depth" Binding="{Binding NewDepthStr}" Width="85" FontWeight="Bold"/>
+                <DataGridTextColumn Header="Bot Clear" Binding="{Binding BottomClearStr}" Width="80"/>
+                <DataGridTextColumn Header="Side 1 (-X)" Binding="{Binding Side1Summary}" Width="*"/>
+                <DataGridTextColumn Header="Side 2 (-Y)" Binding="{Binding Side2Summary}" Width="*"/>
+                <DataGridTextColumn Header="Side 3 (+X)" Binding="{Binding Side3Summary}" Width="*"/>
+                <DataGridTextColumn Header="Side 4 (+Y)" Binding="{Binding Side4Summary}" Width="*"/>
+                <DataGridTemplateColumn Header="Status" Width="115">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Border Background="{Binding StatusBg}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusFg}" FontSize="10" FontWeight="Bold"/>
+                            </Border>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Action" Width="75">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Button Content="Focus" Tag="{Binding ElementIdInt}"
+                                    Background="#E2E8F0" Foreground="#1E293B" Padding="8,2" BorderThickness="0" Cursor="Hand"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Footer -->
+        <Grid Grid.Row="5" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="btn_reset_voids" Content="🧹 Reset Openings (Test)" Background="#F1F5F9" Foreground="#475569"
+                        BorderBrush="#CBD5E1" BorderThickness="1" Padding="12,7" Cursor="Hand" Margin="0,0,10,0"/>
+                <TextBlock Text="Double-click แถวเพื่อ Zoom ไปยังบ่อใน Revit" Foreground="#64748B" VerticalAlignment="Center" FontSize="11"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button x:Name="btn_generate_scd" Content="📋 Generate Schedule (SCD)" Background="#0284C7" Foreground="White"
+                        FontWeight="Bold" FontSize="12" Padding="14,8" BorderThickness="0" Cursor="Hand" Margin="0,0,10,0"/>
+                <Button x:Name="btn_apply" Content="⚡ Apply Void Cut, Depth &amp; Sync SCD" Background="#16A34A" Foreground="White"
+                        FontWeight="Bold" FontSize="13" Padding="18,8" BorderThickness="0" Cursor="Hand"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,19 @@
+title: "Update\nPyMole"
+
+tooltip: |
+  🇬🇧 [EN] Update PyMole - GitHub Auto-Updater & Extension Reloader
+  Pulls the latest updates for the PyMole pyRevit extension directly from GitHub and reloads pyRevit.
+  Key Features:
+  • Checks local Git repository status and remote GitHub connection.
+  • Pulls the latest commits from GitHub (git pull) and displays recent changes.
+  • Automatically reloads the pyRevit session so new tools and fixes take effect immediately without restarting Revit.
+
+  🇹🇭 [TH] Update PyMole - เครื่องมืออัปเดตแอดอิน PyMole จาก GitHub อัตโนมัติ
+  ดึงโค้ดเวอร์ชันล่าสุดของ PyMole จาก GitHub และรีโหลด pyRevit ให้อัตโนมัติโดยไม่ต้องปิดเปิด Revit ใหม่
+  ฟังก์ชันหลัก:
+  • ตรวจสอบสถานะ Git Repository และ Remote GitHub ของ PyMole.extension
+  • ดึงข้อมูลอัปเดตล่าสุดจาก GitHub (git pull) พร้อมแสดงสรุปการเปลี่ยนแปลง
+  • รีโหลด pyRevit Session ทันทีเพื่อให้ปุ่มและฟีเจอร์ใหม่พร้อมใช้งานได้ทันที
+
+author: "OHM282"
+description: "Pull latest PyMole extension updates from GitHub and reload pyRevit. / อัปเดตแอดอิน PyMole ล่าสุดจาก GitHub และรีโหลด pyRevit"

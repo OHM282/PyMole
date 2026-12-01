@@ -1,0 +1,26 @@
+title: "Sheet Turbo\nRenamer"
+
+tooltip: |
+  🇬🇧 [EN] Sheet Turbo Renamer - Batch Rename Sheet Numbers & Names
+  Turbo batch renaming tool for Revit Sheet Numbers and Sheet Names inspired by File Renamer Turbo.
+  Key Features:
+  • Search & Replace (Exact, Case-sensitive, Whole word, and Regex).
+  • Insert Prefix, Suffix, or text at a specific character position.
+  • Remove first/last N characters, character ranges, specific words, and extra whitespace.
+  • Auto-numbering / Sequence with custom start, step, and zero-padding (e.g., 01, 001).
+  • Change letter casing (UPPERCASE, lowercase, Title Case, Sentence case).
+  • Inline Excel-like table editing without Excel round-tripping.
+  • Real-time duplicate validation and safe two-pass transaction with full Undo (Ctrl+Z) support.
+
+  🇹🇭 [TH] Sheet Turbo Renamer - เครื่องมือเปลี่ยน Sheet Number และ Sheet Name แบบกลุ่มสไตล์ File Renamer Turbo
+  ช่วยให้เปลี่ยนหมายเลขและชื่อแบบได้รวดเร็วในหน้าต่างเดียว ไม่ต้องคลิกแก้ทีละแผ่นและไม่ต้อง Export ไปแก้ใน Excel
+  ฟังก์ชันหลัก:
+  • ค้นหาและแทนที่ (Search & Replace): รองรับข้อความธรรมดา, Case-sensitive, Whole Word และ Regex
+  • แทรกข้อความ (Insert / Prefix / Suffix): แทรกหน้า, หลัง หรือแทรกตามตำแหน่งตัวอักษร
+  • ลบและตัดคำ (Remove & Trim): ตัด N ตัวแรก/ท้าย, ตัดช่วงตำแหน่ง, ลบคำเฉพาะ และตัดช่องว่างส่วนเกิน
+  • รันเลขลำดับอัตโนมัติ (Auto-Numbering): กำหนดเลขเริ่มต้น, Step และ Zero-padding (เช่น 01, 001)
+  • เปลี่ยนรูปแบบตัวพิมพ์ (Change Case): UPPERCASE, lowercase, Title Case, Sentence case
+  • แก้ไขในตารางได้ทันที (Excel-like Grid Edit) พร้อมระบบป้องกันเลขซ้ำแบบ Two-Pass Transaction รองรับ Undo (Ctrl+Z)
+
+author: "OHM282"
+description: "Batch rename Sheet Numbers and Sheet Names inspired by File Renamer Turbo. / เครื่องมือเปลี่ยน Sheet Number และ Sheet Name สไตล์ File Renamer Turbo"

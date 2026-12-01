@@ -1,0 +1,25 @@
+title: "PyMole\nSuperSheet"
+
+tooltip: |
+  🇬🇧 [EN] SuperSheet Exporter - Multi-Format Batch Sheet Exporter
+  Professional batch exporter for PDF, DWG, IFC, and NWC formats with smart parameter-based naming.
+  Key Features:
+  • Custom file naming using parameter tokens (e.g., {SheetNumber}) with real-time filename preview.
+  • Save, import, and export Export Profiles for repeatable project workflows.
+  • Combine multiple sheets into a single PDF or export individual files.
+  • Advanced PDF options (hide unreferenced tags, hide scope boxes, view links in blue, etc.).
+  • Auto-create format subfolders and generate Excel (CSV) transmittal reports automatically.
+  • Quickly filter sheets by Name, Number, or Revit Sheet Sets.
+
+  🇹🇭 [TH] SuperSheet Exporter - เครื่องมือส่งออกแบบแปลนระดับมืออาชีพ (PDF, DWG, IFC, NWC)
+  ส่งออกแบบแปลนหลายฟอร์แมตพร้อมกันอย่างรวดเร็ว พร้อมระบบตั้งชื่อไฟล์อัจฉริยะจากพารามิเตอร์
+  ฟังก์ชันหลัก:
+  • ตั้งชื่อไฟล์แบบกำหนดเองด้วย Parameter Tokens (เช่น {SheetNumber}) พร้อมแสดงตัวอย่างชื่อไฟล์ล่วงหน้าแบบ Real-time
+  • ระบบ Profile สำหรับบันทึก นำเข้า และส่งออกการตั้งค่าเพื่อใช้งานซ้ำได้อย่างรวดเร็ว
+  • รวมหลาย Sheet เป็นไฟล์ PDF เดียว (Combine PDF) หรือสั่งส่งออกแยกไฟล์ได้
+  • ตัวเลือกขั้นสูงสำหรับ PDF (ซ่อน Tag ที่ไม่ได้ใช้อ้างอิง, ซ่อน Scope boxes, แสดงลิงก์สีน้ำเงิน ฯลฯ)
+  • สร้างโฟลเดอร์ย่อย (PDF/DWG) ให้อัตโนมัติ และออกรายงาน Excel (CSV) Transmittal
+  • ค้นหาและกรองแบบแปลนด้วยชื่อ, หมายเลข หรือดึงข้อมูลจาก Sheet Set ของ Revit
+
+author: "OHM282"
+description: "Professional batch sheet exporter (PDF, DWG, IFC, NWC) with smart naming. / เครื่องมือส่งออกแบบแปลนหลายฟอร์แมตพร้อมระบบตั้งชื่ออัจฉริยะ"

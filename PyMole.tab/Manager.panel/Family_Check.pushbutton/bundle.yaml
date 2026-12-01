@@ -1,0 +1,23 @@
+title: "Family\nHealth"
+
+tooltip: |
+  🇬🇧 [EN] Family Health & Corruption Auditor
+  Project-wide auditor to detect corrupted or uneditable families and safely clean up unused ones.
+  Key Features:
+  • Detects families with binary corruption that fail to open, edit, or save.
+  • Automatically filters out In-Place and System families to eliminate false positives.
+  • Counts active placed instances in the model to evaluate project risk.
+  • Safe 1-click purge/deletion for unused corrupted families.
+  • Zoom & select placed instances for active corrupted families to inspect or replace.
+
+  🇹🇭 [TH] Family Health - เครื่องมือตรวจสอบ Family ที่เสียหาย (Corrupt) ทั้งโครงการ
+  ตรวจสอบ Family ที่มีปัญหาข้อมูลเสียหาย (Binary Corrupt) ทำให้เปิดแก้ไขหรือเซฟไม่ได้ พร้อมระบบจัดการอย่างปลอดภัย
+  ฟังก์ชันหลัก:
+  • ตรวจจับ Family ที่เสียหายหรือไม่สามารถเปิดแก้ไขใน Family Editor ได้ทั้งโปรเจกต์
+  • กรองข้าม In-Place และ System Families โดยอัตโนมัติ เพื่อป้องกันการแจ้งเตือนผิดพลาด (False Positive)
+  • นับจำนวนชิ้นงานที่ถูกวางใช้งานจริง (Placed Instances) ในโมเดล เพื่อประเมินความเสี่ยง
+  • ปลอดภัยด้วยระบบลบ/Purge เฉพาะ Family เสียหายที่ไม่ได้ถูกวางใช้งาน (Unused) ในคลิกเดียว
+  • ซูมและเลือกตำแหน่งชิ้นงาน (Select & Zoom) สำหรับ Family เสียที่มีการใช้งานอยู่ในโครงการ
+
+author: "OHM282"
+description: "Project-wide Family Health & Corruption Auditor with safe purge. / เครื่องมือตรวจสอบและจัดการ Family ที่เสียหายทั้งโครงการ"

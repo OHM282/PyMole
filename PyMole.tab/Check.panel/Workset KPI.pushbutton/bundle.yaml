@@ -1,0 +1,21 @@
+title: "Workset\nKPI"
+
+tooltip: |
+  🇬🇧 [EN] Workset KPI & Health Dashboard
+  Analyzes workshared Revit models and generates an interactive HTML KPI dashboard for Workset health, element distribution, and BIM standards compliance.
+  Key Features:
+  • Summarizes element counts, categories, and types per Workset.
+  • Identifies misplaced elements (e.g., Links on non-Link worksets, Grids/Levels on wrong worksets).
+  • Evaluates workset naming conventions and model organization performance.
+  • Outputs a clean interactive HTML dashboard in pyRevit/Browser.
+
+  🇹🇭 [TH] Workset KPI - แดชบอร์ดวิเคราะห์สุขภาพและประสิทธิภาพของ Workset
+  วิเคราะห์โมเดล Workshared และสร้างรายงานแดชบอร์ด HTML เพื่อตรวจสอบความเรียบร้อยและมาตรฐาน BIM ของ Workset
+  ฟังก์ชันหลัก:
+  • สรุปจำนวน Element, Category และ Type แยกตามแต่ละ Workset
+  • ตรวจจับชิ้นงานที่อยู่ผิด Workset (เช่น ไฟล์ลิงก์ไม่อยู่บน Workset Link หรือ Grid/Level อยู่ผิดที่)
+  • ประเมินความสอดคล้องของชื่อและโครงสร้าง Workset ตามมาตรฐาน BIM
+  • แสดงผลเป็นรายงาน HTML Dashboard แบบ Interactive อ่านง่ายและตรวจสอบได้ทันที
+
+author: "OHM282"
+description: "Analyze Workset Health, Performance & BIM Standards Compliance Dashboard. / แดชบอร์ดวิเคราะห์สุขภาพและมาตรฐาน Workset"

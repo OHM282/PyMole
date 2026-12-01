@@ -1,0 +1,9 @@
+title:
+  en_us: Check Tools
+
+layout:
+  - Depth CHK
+  - GDC CHK
+  - OVA CHK
+  - Warning CHK
+  - Workset KPI

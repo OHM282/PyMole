@@ -1,0 +1,25 @@
+title: "Drainage\nQA/QC"
+
+tooltip: |
+  🇬🇧 [EN] Drainage QA/QC - U-Ditch, Box Culvert & Manhole Inspector
+  Modeless QA/QC inspection tool for civil drainage networks (U-Ditch, Box Culvert, and Manholes).
+  Key Features:
+  • Modeless UI allowing full 3D view orbit, pan, and zoom while inspecting results.
+  • Focus button on each row to zoom and select the target element directly in Revit.
+  • Real-time slope calculation and flat 0% slope error detection.
+  • Manhole endpoint connection and invert elevation continuity inspection.
+
+  🇹🇭 [TH] Drainage QA/QC - เครื่องมือตรวจสอบงานระบายน้ำ (U-Ditch, Box Culvert และ Manhole)
+  หน้าต่างตรวจสอบคุณภาพงานระบายน้ำแบบ Modeless ที่ช่วยให้หมุนและซูมดูโมเดลใน Revit ไปพร้อมกับการตรวจเช็กได้
+  ฟังก์ชันหลัก:
+  • ทำงานแบบ Modeless UI สามารถ Orbit, Pan และซูมดูโมเดลได้ตลอดเวลาขณะเปิดหน้าต่าง
+  • มีปุ่ม Focus ในทุกแถวเพื่อซูมและเลือกชิ้นงานใน Revit ได้ทันที
+  • คำนวณความลาดชัน (Slope) แบบ Real-time และตรวจจับท่อ/รางที่สโลป 0%
+  • ตรวจสอบจุดเชื่อมต่อปลายท่อเข้ากับบ่อพัก (Manhole Endpoint Connection)
+
+author: "OHM282"
+description: "Drainage Slope & Manhole Connection QA/QC Inspector. / เครื่องมือตรวจสอบความลาดชันและจุดเชื่อมต่อบ่อระบายน้ำ"
+
+engine:
+  persistent: true
+  full_frame: true

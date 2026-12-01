@@ -1,0 +1,28 @@
+title: "GDC\nCHK"
+
+tooltip: |
+  🇬🇧 [EN] GDC CHK - Google Data Center Model Health Check & Auto-Fixer
+  Audits and automatically fixes Revit models according to Google CAD-BIM Standards (gPOR3.X).
+  Key Features:
+  • Real-time inspection categorized by P0 (Highest Priority), P1 (High), and P2 (Medium).
+  • 1-Click Fix: Pin all Revit Links to lock coordinates (Pin All Links).
+  • 1-Click Fix: Move all Revit Links to the designated Link Workset (Link Model Workset).
+  • 1-Click Fix: Move misplaced non-link elements out of Link Worksets.
+  • 1-Click Fix: Remove prohibited Imported DWG files from the model.
+  • 1-Click Fix: Convert all Revit Links from Attachment to Overlay.
+  • Detects non-standard Generic Models and In-Place Families.
+  • Isolate problematic elements with 3D Section Box and export detailed CSV reports.
+
+  🇹🇭 [TH] GDC CHK - เครื่องมือตรวจสอบสุขภาพโมเดลและแก้ไขอัตโนมัติตามมาตรฐาน Google CAD-BIM (gPOR3.X)
+  ฟังก์ชันหลัก:
+  • ตรวจสอบรายการระดับ P0 (Highest Priority), P1 (High) และ P2 (Medium) แบบ Real-time
+  • 1-Click Fix: ปักหมุดล็อกพิกัดลิงก์ทั้งหมด (Pin All Links)
+  • 1-Click Fix: ย้ายไฟล์ลิงก์ไปอยู่บน Workset Link (Link Model Workset)
+  • 1-Click Fix: ย้ายวัตถุแปลกปลอมออกจาก Workset Link (Elements in Link Workset)
+  • 1-Click Fix: ลบไฟล์ Imported DWG ต้องห้ามในโมเดล (Imported DWG Prohibited)
+  • 1-Click Fix: แปลงไฟล์ลิงก์ทั้งหมดเป็น Overlay (Overlay vs Attachment)
+  • ตรวจจับ Generic Models ที่ไม่ได้มาตรฐาน และ In-Place Families
+  • ตีกรอบ 3D Section Box ล้อมรอบ Element ที่มีปัญหา และส่งออกรายงาน CSV
+
+author: "OHM282"
+description: "Google Data Center (GDC) Model Health Check & 1-Click Auto-Fixer. / เครื่องมือตรวจสอบสุขภาพโมเดลและแก้ไขอัตโนมัติตามมาตรฐาน GDC"

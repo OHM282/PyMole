@@ -1,0 +1,24 @@
+title: "Duct\nBank"
+
+tooltip: |
+  🇬🇧 [EN] Duct Bank Suite (Engine v3.5) — Complete Underground Duct Bank Automation
+  All-in-one command hub for modeling, updating, checking, and documenting underground Conduit Duct Banks.
+  Key Features:
+  • Generate Duct Bank: Auto-create Conduits, sloped Spacer Blocks (combs), elbow bends, and trim conduit ends flush to chamber walls.
+  • Re-check All Duct Banks: Audit and update across active view or entire project.
+  • Real-Time Auto-Follow: Toggle live updater so moving a duct automatically moves its conduits and spacers.
+  • Auto Cross-Section & Dimensioning: Generate 1:20 / 1:50 section views with WxH, Edge-Center-Edge dimensions, Tags, and Spot Elevations.
+  • Visual Profile Editor: Interactive 2D cross-section designer with live preview.
+  • Settings UI, Unhost Spacer Blocks, Learn From Sample Duct, and Excel CSV Import/Export.
+
+  🇹🇭 [TH] Duct Bank Suite (Engine v3.5) — ชุดเครื่องมือสร้างและจัดการ Duct Bank ครบวงจร
+  คลิกปุ่มเพื่อเปิดเมนูรวมทุกคำสั่งทันที (หากเลือก Duct ไว้แล้วจะส่งต่อให้คำสั่งที่เลือกอัตโนมัติ):
+  • สร้าง Duct Bank: สร้างท่อ Conduits + หวีเอียงตามสโลป + ข้อต่อโค้ง + ตัดปลายท่อชิดผนังบ่ออัตโนมัติ
+  • Re-check All Duct Banks: ตรวจสอบและอัปเดตทั้ง View หรือทั้งโปรเจกต์
+  • Real-Time Auto-Follow: เปิด/ปิดโหมดขยับ Duct แล้วท่อและหวีขยับตามทันที
+  • Auto Cross-Section & Dimensioning: สร้างรูปตัด 1:20 / 1:50 พร้อมใส่ W×H, Edge-Center-Edge, Tag และ Spot Elevation อัตโนมัติ
+  • Visual Profile Editor: ออกแบบหน้าตัด 2D พร้อมพรีวิวสด
+  • Settings UI (ตั้งระยะหวีและรักษาค่า CNT_* / PS_*), Unhost Spacer Blocks, Learn From Sample และ Import/Export CSV
+
+author: "OHM282"
+description: "Complete Underground Duct Bank Automation Suite (Modeling, Auto-Follow, Sections & Profiles). / ชุดเครื่องมือสร้างและจัดการ Duct Bank ครบวงจร"

@@ -1,0 +1,21 @@
+title: "PyMole\nG-Status"
+
+tooltip: |
+  🇬🇧 [EN] G-Element Status - Construction & Model Status Manager (Revit 2024-2026)
+  Manages and batch-updates the "g_Element Status" parameter for elements in the active view.
+  Key Features:
+  • Smart Auto-Setup: Automatically detects, creates, and binds the Shared Parameter to over 60 categories if missing.
+  • Workset Grouping: Organizes elements by Workset and current status for precise tracking.
+  • Model Group Support: Automatically enables 'Varies Across Groups' so elements inside groups can be updated.
+  • Interactive UI Dashboard: Batch update statuses (0, 0.1, 0.5, 1, 2) with clear definitions and "Select Highlight".
+
+  🇹🇭 [TH] G-Element Status - เครื่องมือจัดการและอัปเดตสถานะองค์ประกอบ (g_Element Status) ใน View ปัจจุบัน
+  รองรับ Revit 2024-2026 พร้อมระบบสร้างพารามิเตอร์อัตโนมัติและจัดกลุ่มตาม Workset
+  ฟังก์ชันหลัก:
+  • ระบบ Auto-Setup: ตรวจสอบ สร้าง และผูก Shared Parameter เข้ากับ Category กว่า 60 หมวดหมู่ให้อัตโนมัติหากยังไม่มีในโปรเจกต์
+  • จัดกลุ่มข้อมูล (Workset Grouping): แสดงรายการแยกตาม Workset และสถานะปัจจุบัน เพื่อความแม่นยำในการเลือกอัปเดต
+  • รองรับ Model Group: เปิดใช้งาน 'Varies Across Groups' ให้อัตโนมัติ เพื่อให้แก้ไขชิ้นงานที่อยู่ในกรุ๊ปได้
+  • หน้าต่าง UI Dashboard: อัปเดตสถานะแบบกลุ่ม (0, 0.1, 0.5, 1, 2) พร้อมคำนิยามและระบบ Select Highlight
+
+author: "OHM282"
+description: "Manage 'g_Element Status' by Workset with auto-parameter setup. / จัดการและอัปเดตสถานะ g_Element Status แยกตาม Workset พร้อมสร้างพารามิเตอร์อัตโนมัติ"

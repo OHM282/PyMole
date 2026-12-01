@@ -1,0 +1,361 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Family Health &amp; Corruption Auditor | P13 Manager"
+        Height="780" Width="1240" MinHeight="580" MinWidth="960"
+        WindowStartupLocation="CenterScreen"
+        Background="#F8FAFC" FontFamily="Segoe UI" FontSize="12">
+
+    <Window.Resources>
+        <!-- Modern ScrollBar and Button Styles -->
+        <Style TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="#1E293B"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" 
+                                BorderBrush="{TemplateBinding BorderBrush}" 
+                                BorderThickness="{TemplateBinding BorderThickness}" 
+                                CornerRadius="5" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#F1F5F9"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#E2E8F0"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="border" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- DataGrid Style -->
+        <Style TargetType="DataGrid">
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#E2E8F0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="RowBackground" Value="#FFFFFF"/>
+            <Setter Property="AlternatingRowBackground" Value="#F8FAFC"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#F1F5F9"/>
+            <Setter Property="VerticalGridLinesBrush" Value="Transparent"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="RowHeight" Value="34"/>
+            <Setter Property="CanUserResizeRows" Value="False"/>
+        </Style>
+
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#F1F5F9"/>
+            <Setter Property="Foreground" Value="#475569"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+            <Setter Property="BorderBrush" Value="#E2E8F0"/>
+        </Style>
+
+        <Style TargetType="DataGridRow">
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#E0F2FE"/>
+                    <Setter Property="Foreground" Value="#0F172A"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <!-- 0: Header -->
+            <RowDefinition Height="Auto"/>
+            <!-- 1: KPI Cards -->
+            <RowDefinition Height="Auto"/>
+            <!-- 2: Progress / Status Banner -->
+            <RowDefinition Height="Auto"/>
+            <!-- 3: Search & Filter Toolbar -->
+            <RowDefinition Height="Auto"/>
+            <!-- 4: Main DataGrid -->
+            <RowDefinition Height="*"/>
+            <!-- 5: Footer Actions -->
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 0: Header -->
+        <Border Grid.Row="0" Background="#1B365D" CornerRadius="6" Padding="18,12" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="#0EA5E9" CornerRadius="4" Padding="7,3" Margin="0,0,10,0">
+                            <TextBlock Text="FAMILY HEALTH" Foreground="White" FontSize="11" FontWeight="Bold"/>
+                        </Border>
+                        <TextBlock Text="Family Integrity &amp; Corruption Auditor" 
+                                   Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="เครื่องมือตรวจสอบ Family ที่เปิดแก้ไขไม่ได้ / ข้อมูลเสียหาย (Corrupted) ทั้งโครงการ เพื่อป้องกันโมเดล Crash พร้อมตรวจนับจำนวนการใช้งาน" 
+                               Foreground="#B0C4DE" FontSize="11" Margin="0,4,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                    <Border Background="#2C3E50" CornerRadius="4" Padding="10,5">
+                        <TextBlock Text="P13 Manager Tools" Foreground="#E0E0E0" FontSize="11" FontWeight="SemiBold"/>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 1: KPI Summary Cards (4 Cards) -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Total -->
+            <Border Grid.Column="0" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="14,10">
+                <StackPanel>
+                    <TextBlock Text="📦 ทั้งหมดในโครงการ" FontSize="11" Foreground="#64748B" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="lbl_kpi_total" Text="0" FontSize="22" FontWeight="Bold" Foreground="#1E293B" Margin="0,2,0,0"/>
+                    <TextBlock Text="Total Loaded Families" FontSize="10" Foreground="#94A3B8"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Corrupt / Error -->
+            <Border Grid.Column="2" Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="14,10">
+                <StackPanel>
+                    <TextBlock Text="❌ เสียหาย / เปิดแก้ไขไม่ได้" FontSize="11" Foreground="#DC2626" FontWeight="Bold"/>
+                    <TextBlock x:Name="lbl_kpi_corrupt" Text="0" FontSize="22" FontWeight="Bold" Foreground="#DC2626" Margin="0,2,0,0"/>
+                    <TextBlock Text="Corrupted / Error" FontSize="10" Foreground="#EF4444"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Passed / Healthy -->
+            <Border Grid.Column="4" Background="#F0FDF4" BorderBrush="#BBF7D0" BorderThickness="1" CornerRadius="6" Padding="14,10">
+                <StackPanel>
+                    <TextBlock Text="✅ สมบูรณ์ (Healthy)" FontSize="11" Foreground="#16A34A" FontWeight="Bold"/>
+                    <TextBlock x:Name="lbl_kpi_passed" Text="0" FontSize="22" FontWeight="Bold" Foreground="#16A34A" Margin="0,2,0,0"/>
+                    <TextBlock Text="Passed Load &amp; Edit Test" FontSize="10" Foreground="#22C55E"/>
+                </StackPanel>
+            </Border>
+
+            <!-- In-Place / System -->
+            <Border Grid.Column="6" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="6" Padding="14,10">
+                <StackPanel>
+                    <TextBlock Text="⚠️ In-Place / System" FontSize="11" Foreground="#D97706" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="lbl_kpi_skipped" Text="0" FontSize="22" FontWeight="Bold" Foreground="#D97706" Margin="0,2,0,0"/>
+                    <TextBlock Text="Skipped (Built-in / In-Place)" FontSize="10" Foreground="#F59E0B"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- 2: Progress & Scan Status Banner -->
+        <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid Grid.Row="0" Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="lbl_progress_status" Grid.Column="0" 
+                               Text="สถานะ: พร้อมเริ่มตรวจสอบ (กดปุ่ม 'เริ่มสแกนโครงการ' ด้านล่าง)" 
+                               FontSize="11" FontWeight="SemiBold" Foreground="#334155" VerticalAlignment="Center"/>
+                    <Button x:Name="btn_cancel_scan" Grid.Column="1" 
+                            Content="⏹️ หยุดสแกนชั่วคราว" Background="#FEE2E2" Foreground="#DC2626" 
+                            BorderBrush="#FCA5A5" Padding="10,3" FontSize="11" Visibility="Collapsed"/>
+                </Grid>
+                <ProgressBar x:Name="pb_scan" Grid.Row="1" Height="7" Value="0" Maximum="100" 
+                             Foreground="#0EA5E9" Background="#F1F5F9" BorderThickness="0"/>
+            </Grid>
+        </Border>
+
+        <!-- 3: Search & Filter Toolbar -->
+        <Grid Grid.Row="3" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Search Box -->
+            <Border Grid.Column="0" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="5" Padding="8,4">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="🔍 " Foreground="#94A3B8" VerticalAlignment="Center"/>
+                    <TextBox x:Name="txt_search" Grid.Column="1" BorderThickness="0" Background="Transparent" 
+                             VerticalContentAlignment="Center" FontSize="12" Foreground="#1E293B"/>
+                    <TextBlock x:Name="lbl_search_hint" Grid.Column="1" Text="ค้นหาชื่อ Family, Category, หรือ ID..." 
+                               Foreground="#94A3B8" VerticalAlignment="Center" IsHitTestVisible="False" Margin="3,0,0,0"/>
+                    <Button x:Name="btn_clear_search" Grid.Column="2" Content="✕" 
+                            Background="Transparent" BorderThickness="0" Foreground="#94A3B8" 
+                            Padding="4,0" Visibility="Collapsed"/>
+                </Grid>
+            </Border>
+
+            <!-- Filter Chips -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="btn_filter_all" Content="ทั้งหมด" Background="#1B365D" Foreground="#FFFFFF" 
+                        BorderBrush="#1B365D" Padding="12,5" Margin="0,0,6,0"/>
+                <Button x:Name="btn_filter_corrupt" Content="❌ เสียหาย (0)" Background="#F1F5F9" Foreground="#DC2626" 
+                        BorderBrush="#CBD5E1" Padding="12,5" Margin="0,0,6,0"/>
+                <Button x:Name="btn_filter_unused_corrupt" Content="🗑️ เสีย &amp; ไม่ได้ใช้ (0)" Background="#F1F5F9" Foreground="#B91C1C" 
+                        BorderBrush="#CBD5E1" Padding="12,5" Margin="0,0,6,0"/>
+                <Button x:Name="btn_filter_passed" Content="✅ สมบูรณ์ (0)" Background="#F1F5F9" Foreground="#16A34A" 
+                        BorderBrush="#CBD5E1" Padding="12,5" Margin="0,0,6,0"/>
+                <Button x:Name="btn_filter_skipped" Content="⚠️ ข้าม/In-Place (0)" Background="#F1F5F9" Foreground="#D97706" 
+                        BorderBrush="#CBD5E1" Padding="12,5" Margin="0,0,6,0"/>
+            </StackPanel>
+
+            <!-- Showing Count -->
+            <TextBlock x:Name="lbl_showing_count" Grid.Column="3" Text="แสดง 0 / 0 รายการ" 
+                       Foreground="#64748B" FontSize="11" VerticalAlignment="Center" Margin="10,0,0,0"/>
+        </Grid>
+
+        <!-- 4: Main DataGrid -->
+        <Border Grid.Row="4" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Margin="0,0,0,12">
+            <DataGrid x:Name="grid_families" AutoGenerateColumns="False" CanUserAddRows="False" 
+                      SelectionMode="Extended" SelectionUnit="FullRow">
+                <DataGrid.Columns>
+                    <!-- Checkbox Column -->
+                    <DataGridCheckBoxColumn Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="36">
+                        <DataGridCheckBoxColumn.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="✓" FontWeight="Bold"/>
+                            </DataTemplate>
+                        </DataGridCheckBoxColumn.HeaderTemplate>
+                    </DataGridCheckBoxColumn>
+
+                    <!-- Status Badge -->
+                    <DataGridTemplateColumn Header="สถานะ (Status)" Width="120" SortMemberPath="Status">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Background="{Binding StatusBg}" CornerRadius="4" Padding="6,2" 
+                                        HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
+                                    <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusFg}" 
+                                               FontSize="11" FontWeight="Bold"/>
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- Family Name -->
+                    <DataGridTextColumn Header="ชื่อ Family (Family Name)" Binding="{Binding FamilyName}" Width="280">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Setter Property="Foreground" Value="#0F172A"/>
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                <Setter Property="Padding" Value="6,0"/>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <!-- Category -->
+                    <DataGridTextColumn Header="หมวดหมู่ (Category)" Binding="{Binding CategoryName}" Width="160">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#475569"/>
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                <Setter Property="Padding" Value="6,0"/>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <!-- Element ID -->
+                    <DataGridTextColumn Header="Element ID" Binding="{Binding IdStr}" Width="90">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#64748B"/>
+                                <Setter Property="FontFamily" Value="Consolas"/>
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                <Setter Property="Padding" Value="6,0"/>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <!-- Instances Placed Count -->
+                    <DataGridTemplateColumn Header="การใช้งาน (Instances)" Width="130" SortMemberPath="InstanceCount">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Background="{Binding InstanceBg}" CornerRadius="4" Padding="6,2" 
+                                        HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
+                                    <TextBlock Text="{Binding InstanceText}" Foreground="{Binding InstanceFg}" 
+                                               FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- Issue / Error Message -->
+                    <DataGridTextColumn Header="รายละเอียด / ผลการตรวจสอบ (Message)" Binding="{Binding Message}" Width="*">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{Binding MessageFg}"/>
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                <Setter Property="Padding" Value="6,0"/>
+                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <!-- 5: Footer Actions -->
+        <Grid Grid.Row="5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Actions -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="btn_select_model" Content="🔍 ซูมเลือกในโมเดล (Select Instances)" 
+                        Background="#FFFFFF" Foreground="#1E293B" BorderBrush="#CBD5E1" 
+                        Margin="0,0,8,0" ToolTip="เลือกและซูมไปยังชิ้นงานของ Family นี้ใน Revit"/>
+                <Button x:Name="btn_purge_corrupt" Content="🗑️ ลบ Family เสียที่ไม่ได้ใช้ (Purge Unused)" 
+                        Background="#FEF2F2" Foreground="#DC2626" BorderBrush="#FECACA" 
+                        Margin="0,0,8,0" ToolTip="ลบเฉพาะ Family ที่เสียหายและไม่มีชิ้นงานวางอยู่ในโมเดล (ปลอดภัย 100%)"/>
+                <Button x:Name="btn_export_csv" Content="📑 ส่งออกรายงาน (Export CSV)" 
+                        Background="#FFFFFF" Foreground="#1E293B" BorderBrush="#CBD5E1" 
+                        Margin="0,0,8,0" ToolTip="ส่งออกตารางผลการตรวจสอบเป็นไฟล์ CSV รองรับ Excel"/>
+            </StackPanel>
+
+            <!-- Right Actions -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="btn_start_scan" Content="🚀 เริ่มสแกนโครงการ (Start Audit)" 
+                        Background="#0284C7" Foreground="#FFFFFF" BorderBrush="#0284C7" 
+                        Padding="18,8" FontWeight="Bold" Margin="0,0,8,0"/>
+                <Button x:Name="btn_close" Content="ปิดหน้าต่าง (Close)" 
+                        Background="#FFFFFF" Foreground="#475569" BorderBrush="#CBD5E1" 
+                        Padding="14,8"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,282 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="OVA CHK - Revit Links Overlay vs Attachment Manager" 
+        Height="720" Width="1120" MinHeight="560" MinWidth="900"
+        WindowStartupLocation="CenterScreen" 
+        Background="#F4F5F7" FontFamily="Segoe UI" FontSize="12">
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <!-- 0: Header -->
+            <RowDefinition Height="Auto"/>
+            <!-- 1: KPI Cards -->
+            <RowDefinition Height="Auto"/>
+            <!-- 2: Dynamic Alert / Banner -->
+            <RowDefinition Height="Auto"/>
+            <!-- 3: Search & Filter Bar -->
+            <RowDefinition Height="Auto"/>
+            <!-- 4: DataGrid Area -->
+            <RowDefinition Height="*"/>
+            <!-- 5: Footer Actions -->
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Background="#1B365D" CornerRadius="6" Padding="16,12" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="#2980B9" CornerRadius="3" Padding="6,2" Margin="0,0,8,0">
+                            <TextBlock Text="OVA CHK" Foreground="White" FontSize="12" FontWeight="Bold"/>
+                        </Border>
+                        <TextBlock Text="Revit Links Overlay vs Attachment Checker &amp; Fixer" 
+                                   Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="ตรวจสอบและแก้ปัญหาโมเดลลิงก์ที่ตั้งเป็น Attachment ให้เป็น Overlay เพื่อผ่านเกณฑ์ BIM QA/QC Model Checker" 
+                               Foreground="#B0C4DE" FontSize="11" Margin="0,4,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                    <Border Background="#2C3E50" CornerRadius="4" Padding="8,4">
+                        <TextBlock Text="P13 Check Tools" Foreground="#E0E0E0" FontSize="11" FontWeight="SemiBold"/>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- KPI Cards -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Card 1: Total Links -->
+            <Border Grid.Column="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="TOTAL LINKS" FontSize="10" FontWeight="Bold" Foreground="#64748B"/>
+                        <TextBlock x:Name="lbl_kpi_total" Text="0" FontSize="22" FontWeight="Bold" Foreground="#1E293B" Margin="0,2,0,0"/>
+                        <TextBlock Text="ลิงก์ทั้งหมดในโมเดล" FontSize="10" Foreground="#94A3B8"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="📦" FontSize="24" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                </Grid>
+            </Border>
+
+            <!-- Card 2: Attachment (Issue) -->
+            <Border Grid.Column="2" Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="12,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="ATTACHMENT (ติดปัญหา)" FontSize="10" FontWeight="Bold" Foreground="#DC2626"/>
+                        <TextBlock x:Name="lbl_kpi_attachment" Text="0" FontSize="22" FontWeight="Bold" Foreground="#DC2626" Margin="0,2,0,0"/>
+                        <TextBlock Text="ต้องแก้ไขเป็น Overlay" FontSize="10" Foreground="#EF4444"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="⚠️" FontSize="24" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                </Grid>
+            </Border>
+
+            <!-- Card 3: Overlay (Compliant) -->
+            <Border Grid.Column="4" Background="#F0FDF4" BorderBrush="#BBF7D0" BorderThickness="1" CornerRadius="6" Padding="12,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="OVERLAY (ผ่านเกณฑ์)" FontSize="10" FontWeight="Bold" Foreground="#16A34A"/>
+                        <TextBlock x:Name="lbl_kpi_overlay" Text="0" FontSize="22" FontWeight="Bold" Foreground="#16A34A" Margin="0,2,0,0"/>
+                        <TextBlock Text="ถูกต้องตาม BIM Standards" FontSize="10" Foreground="#22C55E"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="✅" FontSize="24" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                </Grid>
+            </Border>
+
+            <!-- Card 4: Nested Links -->
+            <Border Grid.Column="6" Background="#FAF5FF" BorderBrush="#E9D5FF" BorderThickness="1" CornerRadius="6" Padding="12,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="NESTED LINKS" FontSize="10" FontWeight="Bold" Foreground="#9333EA"/>
+                        <TextBlock x:Name="lbl_kpi_nested" Text="0" FontSize="22" FontWeight="Bold" Foreground="#9333EA" Margin="0,2,0,0"/>
+                        <TextBlock Text="ลิงก์ซ้อนจากไฟล์อื่น" FontSize="10" Foreground="#A855F7"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="🔗" FontSize="24" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Dynamic Alert Banner -->
+        <Border x:Name="banner_status" Grid.Row="2" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="banner_icon" Grid.Column="0" Text="⚠️" FontSize="20" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="banner_title" Text="ตรวจพบ Revit Links ที่ตั้งเป็น Attachment ซึ่งไม่ผ่านเกณฑ์ Model Checker!" 
+                               FontWeight="Bold" FontSize="12" Foreground="#92400E"/>
+                    <TextBlock x:Name="banner_desc" Text="การตั้งเป็น Attachment จะทำให้โมเดลนี้ถูกโหลดซ้ำซ้อนเมื่อถูก Link ต่อ แนะนำให้กดปุ่ม 'แก้ไขทั้งหมดเป็น Overlay' ด้านขวาเพื่อแก้ปัญหาทันที" 
+                               FontSize="11" Foreground="#B45309" Margin="0,2,0,0"/>
+                </StackPanel>
+                <Button x:Name="btn_banner_fix" Grid.Column="2" Content="⚡ แก้ไขทั้งหมดเป็น Overlay ทันที" 
+                        Height="32" Padding="14,0" FontWeight="Bold" Background="#DC2626" Foreground="White" BorderThickness="0" Cursor="Hand" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </Grid>
+        </Border>
+
+        <!-- Search & Filter Bar -->
+        <Border Grid.Row="3" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="300"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Search Input -->
+                <Grid Grid.Column="0">
+                    <TextBox x:Name="txt_search" Height="28" Padding="6,4" VerticalContentAlignment="Center" 
+                             BorderBrush="#CBD5E1" BorderThickness="1" Background="#F8FAFC" FontSize="11"
+                             ToolTip="พิมพ์ชื่อไฟล์, Element ID (Type หรือ Instance), หรือ Workset เพื่อค้นหา"/>
+                    <TextBlock x:Name="lbl_search_hint" Text="🔍 ค้นหาชื่อไฟล์, Element ID, Workset..." 
+                               IsHitTestVisible="False" Foreground="#94A3B8" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                </Grid>
+
+                <!-- Filter Chips -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="แสดง:" VerticalAlignment="Center" Foreground="#64748B" FontSize="11" Margin="0,0,8,0" FontWeight="SemiBold"/>
+                    <Button x:Name="btn_filter_all" Content="ทั้งหมด" Height="24" Padding="10,0" Margin="0,0,4,0" 
+                            Background="#1B365D" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"/>
+                    <Button x:Name="btn_filter_attachment" Content="⚠️ Attachment เท่านั้น" Height="24" Padding="10,0" Margin="0,0,4,0" 
+                            Background="#F1F5F9" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
+                    <Button x:Name="btn_filter_overlay" Content="✅ Overlay เท่านั้น" Height="24" Padding="10,0" Margin="0,0,4,0" 
+                            Background="#F1F5F9" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
+                    <Button x:Name="btn_filter_nested" Content="🔗 Nested เท่านั้น" Height="24" Padding="10,0" 
+                            Background="#F1F5F9" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
+                </StackPanel>
+
+                <!-- Selection Helpers -->
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="btn_check_all" Content="☑ เลือกทั้งหมด" Height="24" Padding="8,0" Margin="0,0,4,0" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1"/>
+                    <Button x:Name="btn_uncheck_all" Content="☐ ยกเลิกเลือก" Height="24" Padding="8,0" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- DataGrid Area -->
+        <Border Grid.Row="4" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="2" Margin="0,0,0,12">
+            <DataGrid x:Name="grid_links" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" 
+                      SelectionMode="Extended" RowHeight="28" Background="White" BorderThickness="0"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F5F9"
+                      AlternatingRowBackground="#F8FAFC">
+                <DataGrid.Columns>
+                    <!-- Checkbox -->
+                    <DataGridTemplateColumn Width="36">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- Status Badge -->
+                    <DataGridTemplateColumn Header="สถานะ (Reference Type)" Width="145">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Background="{Binding StatusBg}" CornerRadius="3" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
+                                    <TextBlock Text="{Binding StatusIcon}" Foreground="{Binding StatusColor}" FontWeight="Bold" FontSize="11"/>
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- Link Name -->
+                    <DataGridTextColumn Header="ชื่อไฟล์ลิงก์ (Link Name)" Binding="{Binding Name}" Width="180" IsReadOnly="True" FontWeight="SemiBold"/>
+
+                    <!-- Nature -->
+                    <DataGridTextColumn Header="ประเภท" Binding="{Binding Nature}" Width="80" IsReadOnly="True"/>
+
+                    <!-- Parent Model -->
+                    <DataGridTextColumn Header="ไฟล์แม่ข่าย (Parent Model)" Binding="{Binding ParentDisplay}" Width="190" IsReadOnly="True"/>
+
+                    <!-- Instances Count -->
+                    <DataGridTextColumn Header="วางในงาน" Binding="{Binding InstanceCountStr}" Width="75" IsReadOnly="True"/>
+
+                    <!-- Link Type ID (Model Checker Match) -->
+                    <DataGridTextColumn Header="Type ID" Binding="{Binding TypeId}" Width="85" IsReadOnly="True" FontWeight="SemiBold"/>
+
+                    <!-- Instance IDs -->
+                    <DataGridTextColumn Header="Instance IDs" Binding="{Binding InstanceIdsStr}" Width="105" IsReadOnly="True"/>
+
+                    <!-- Load Status -->
+                    <DataGridTextColumn Header="สถานะโหลด" Binding="{Binding LoadStatus}" Width="85" IsReadOnly="True"/>
+
+                    <!-- Workset -->
+                    <DataGridTextColumn Header="เวิร์กเซต" Binding="{Binding Workset}" Width="95" IsReadOnly="True"/>
+
+                    <!-- File Path -->
+                    <DataGridTextColumn Header="ที่อยู่ไฟล์ (Path)" Binding="{Binding FilePath}" Width="*" IsReadOnly="True"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <!-- Footer -->
+        <Grid Grid.Row="5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Actions -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="btn_open_parent" Content="📁 เปิดโฟลเดอร์ไฟล์แม่" Height="30" Padding="12,0" Margin="0,0,6,0" 
+                        Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"
+                        ToolTip="เปิดโฟลเดอร์ของไฟล์แม่ข่ายใน Windows Explorer"/>
+                <Button x:Name="btn_select_revit" Content="🔍 เลือกในโมเดล Revit" Height="30" Padding="12,0" Margin="0,0,6,0" 
+                        Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"
+                        ToolTip="เลือก Link Instances ของแถวที่เลือกในมุมมองปัจจุบันของ Revit"/>
+                <Button x:Name="btn_copy_ids" Content="📋 คัดลอก IDs" Height="30" Padding="12,0" Margin="0,0,6,0" 
+                        Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"
+                        ToolTip="คัดลอก Element IDs (ทั้ง Type และ Instance) ไปยัง Clipboard"/>
+                <Button x:Name="btn_export_csv" Content="📊 ส่งออกรายงาน CSV" Height="30" Padding="12,0" 
+                        Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"
+                        ToolTip="บันทึกตารางตรวจสอบลิงก์ทั้งหมดเป็นไฟล์ CSV"/>
+            </StackPanel>
+
+            <!-- Right Actions -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="btn_refresh" Content="🔄 รีเฟรช" Height="30" Padding="12,0" Margin="0,0,6,0" 
+                        Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
+                <Button x:Name="btn_fix_selected" Content="⚡ เปลี่ยนรายการที่เลือกเป็น Overlay" Height="30" Padding="12,0" Margin="0,0,6,0" 
+                        Background="#1B365D" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"/>
+                <Button x:Name="btn_fix_all" Content="🚀 เปลี่ยนทั้งหมดเป็น Overlay (Fix All)" Height="30" Padding="14,0" Margin="0,0,6,0" 
+                        Background="#16A34A" Foreground="White" BorderThickness="0" FontWeight="Bold" Cursor="Hand"/>
+                <Button x:Name="btn_close" Content="✕ ปิด" Height="30" Padding="12,0" 
+                        Background="#E2E8F0" Foreground="#334155" BorderThickness="0" Cursor="Hand"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

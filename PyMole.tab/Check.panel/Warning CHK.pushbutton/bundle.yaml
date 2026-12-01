@@ -1,0 +1,24 @@
+title: "Warning\nCHK"
+
+tooltip: |
+  🇬🇧 [EN] Warning CHK - Revit Model Warnings Inspector & Auto-Fixer
+  Comprehensive real-time inspector and 1-click auto-fixer for Revit model warnings.
+  Key Features:
+  • Detects and groups all Revit Warnings in real-time.
+  • 1-Click Auto-Fix: Delete overlapping Duplicate Instances to prevent double quantity takeoffs.
+  • 1-Click Auto-Fix: Resolve Duplicate Mark / Duplicate Parameter Value warnings.
+  • Detects CAD/Geometry extents exceeding 20 miles (33 km) that degrade performance and coordinate accuracy.
+  • Focus, zoom, and create a 3D Section Box around problematic elements immediately.
+  • Filter and search by Category, Workset, Level, or Warning type, and export UTF-8 CSV reports for QA/QC meetings.
+
+  🇹🇭 [TH] Warning CHK - เครื่องมือตรวจสอบและจัดการ Revit Warnings อัตโนมัติ
+  ฟังก์ชันหลัก:
+  • ตรวจจับและจัดกลุ่ม Warning ทั้งหมดในโมเดลแบบ Real-time
+  • 1-Click Auto-Fix ลบวัตถุที่วางซ้อนทับกัน (Duplicate Instances) ป้องกันคิดปริมาณเบิ้ล
+  • 1-Click Auto-Fix แก้ไขค่า Duplicate Mark / Parameter Value ซ้ำ
+  • ตรวจจับไฟล์ CAD ที่ขอบเขตเกิน 20 ไมล์ (33 km) ที่ทำให้โมเดลอืดและพิกัดเพี้ยน
+  • ซูมและตีกรอบ 3D Section Box ล้อมรอบ Element ที่มีปัญหาได้ทันที
+  • กรองและค้นหาตาม Category, Workset, Level หรือประเภท Warning พร้อมส่งออกรายงาน CSV (UTF-8) เพื่อใช้ประชุม QA/QC
+
+author: "OHM282"
+description: "Revit Warnings Inspector & 1-Click Auto-Fixer with CSV export. / เครื่องมือตรวจสอบและแก้ไข Revit Warnings อัตโนมัติ"

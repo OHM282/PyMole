@@ -1,0 +1,23 @@
+title: "PyMole\nBaseLevel"
+
+tooltip: |
+  🇬🇧 [EN] Base_Level Parameter - Automatic Host Level Elevation Writer
+  Automatically writes the host Level elevation value into 'Base_Level', 'CNT_Base Level', or a custom target parameter.
+  Key Features:
+  • Select target parameter ('Base_Level', 'CNT_Base Level', or enter a custom parameter name).
+  • Run on pre-selected elements or the entire project model.
+  • Accurately detects the host Level across Structural, Architectural, and MEP categories.
+  • Supports Length, Number, and Text parameter types (formatted in meters to 3 decimal places).
+  • Safely preserves all existing parameters and model data.
+
+  🇹🇭 [TH] Base_Level Parameter - เครื่องมือบันทึกระดับความสูง Level ลงในพารามิเตอร์อัตโนมัติ
+  ตั้งค่าระดับความสูงของ Level อ้างอิงลงใน Parameter ปลายทาง (เช่น 'Base_Level', 'CNT_Base Level' หรือระบุชื่อเอง)
+  ฟังก์ชันหลัก:
+  • เลือกหรือระบุชื่อ Parameter ปลายทางได้ตามต้องการ
+  • เลือกประมวลผลเฉพาะชิ้นงานที่เลือก หรือรันทั้งโปรเจกต์ได้
+  • ตรวจจับ Host Level ได้แม่นยำ ครอบคลุมทั้งงานโครงสร้าง สถาปัตย์ และระบบ MEP
+  • รองรับ Data Type ทั้ง Length, Number และ Text (หน่วยเมตร ทศนิยม 3 ตำแหน่ง)
+  • ปลอดภัย ไม่ลบหรือกระทบพารามิเตอร์และข้อมูลเดิมในโมเดล
+
+author: "OHM282"
+description: "Set Level elevation into Base_Level / CNT_Base Level parameter. / ตั้งค่าระดับความสูง Level ลงในพารามิเตอร์อัตโนมัติ"

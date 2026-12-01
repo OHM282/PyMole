@@ -1,0 +1,21 @@
+title: "PyMole\nFam Coord"
+
+tooltip: |
+  🇬🇧 [EN] Families Coordinate - Real-World N/E Coordinate Calculator
+  Calculates and updates real-world North/East coordinates (in meters) for Revit family instances.
+  Key Features:
+  • References coordinates accurately from the Project Base Point (PBP) and True North / Project Rotation angle.
+  • Automatically detects, creates, and binds 'N_Coordinate' and 'E_Coordinate' Shared Parameters if missing.
+  • Supports elements inside Model Groups (automatically enables 'Varies Across Groups').
+  • Remembers category selection history and exports a detailed CSV update report.
+
+  🇹🇭 [TH] Families Coordinate - เครื่องมือคำนวณและอัปเดตพิกัดจริง (North/East) สำหรับ Family Instances
+  คำนวณและบันทึกค่าพิกัดจริงหน่วยเป็นเมตรลงในพารามิเตอร์ของชิ้นงาน Family ต่าง ๆ ในโมเดล
+  ฟังก์ชันหลัก:
+  • อ้างอิงตำแหน่งจาก Project Base Point (PBP) พร้อมคำนวณมุมหมุนของโครงการ (Project Rotation) อย่างแม่นยำ
+  • ตรวจสอบ สร้าง และผูก Shared Parameter 'N_Coordinate' และ 'E_Coordinate' ให้อัตโนมัติหากยังไม่มี
+  • รองรับชิ้นงานที่อยู่ใน Model Group (เปิดการตั้งค่า Varies Across Groups ให้อัตโนมัติ)
+  • จดจำประวัติการเลือก Category และส่งออกรายงานผลการทำงานเป็นไฟล์ CSV
+
+author: "OHM282"
+description: "Calculate real-world N/E coordinates based on PBP and project rotation. / คำนวณพิกัด N/E อ้างอิงจาก Project Base Point และมุมของโครงการ"

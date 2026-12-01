@@ -1,0 +1,27 @@
+title: "MH\nConnection"
+
+tooltip: |
+  🇬🇧 [EN] Manhole QA & Connection Sync Tool
+  Modeless QA/QC inspector and parameter synchronizer for electrical equipment manholes and conduit connections.
+  Key Features:
+  • Scans electrical equipment manholes and connected conduits in the active view.
+  • Calculates main and extra connection depths by each side of the manhole.
+  • Displays CNT_Number and CNT_Zone in the QA review table and CSV export.
+  • Modeless review UI with search, select, focus, isolate, commit changes, and CSV export.
+  • Runs 100% natively in pyRevit without Dynamo graph dependencies.
+
+  🇹🇭 [TH] Manhole QA & Connection Sync - เครื่องมือตรวจสอบและซิงค์ข้อมูลการเชื่อมต่อท่อเข้าบ่อไฟฟ้า
+  หน้าต่าง QA/QC แบบ Modeless สำหรับตรวจสอบระยะการเชื่อมต่อท่อ Conduit เข้าบ่อพักไฟฟ้าและอัปเดตค่าพารามิเตอร์
+  ฟังก์ชันหลัก:
+  • สแกนบ่อไฟฟ้า (Electrical Equipment Manholes) และท่อ Conduit ใน View ปัจจุบัน
+  • คำนวณความลึกท่อหลัก (Main) และท่อเสริม (Extra) แยกตามแต่ละด้านของบ่อ
+  • แสดงค่า CNT_Number และ CNT_Zone ในตารางตรวจสอบและไฟล์ส่งออก CSV
+  • หน้าต่าง UI แบบ Modeless ค้นหา เลือก ซูม แยกแสดงผล (Isolate) บันทึกค่า (Commit) และ Export CSV ได้ทันที
+  • ทำงานด้วย Python เต็มรูปแบบ 100% ไม่ต้องพึ่งพา Dynamo
+
+author: "OHM282"
+description: "Scan, review, and sync manhole conduit connections via a modeless QA UI. / เครื่องมือตรวจสอบและซิงค์ข้อมูลการเชื่อมต่อท่อเข้าบ่อไฟฟ้า"
+
+engine:
+  persistent: true
+  full_frame: true

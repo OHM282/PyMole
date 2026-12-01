@@ -1,0 +1,26 @@
+title: "Auto\nChamber"
+
+tooltip: |
+  🇬🇧 [EN] Auto Chamber - Automated Electrical Chamber Opening, Depth & Schedule Sync
+  Automates void openings, chamber depth calculation, and schedule synchronization for electrical manholes/chambers.
+  Key Features:
+  • Automatically scans Conduits around electrical chambers on all 4 sides (supports any rotation angle).
+  • Detects hole count, Profile codes (D1-D26), offsets, and conduit elevations.
+  • Automatically calculates inside chamber depth (CNT_Inside Depth) based on minimum bottom clearance.
+  • Opens/closes chamber wall voids automatically via Instance Parameters (no extra Family Types needed).
+  • Synchronizes Schedule (SCD) parameters 100% automatically.
+
+  🇹🇭 [TH] Auto Chamber - เครื่องมือเจาะรูผนังบ่อไฟฟ้า คำนวณความลึก และอัปเดต Schedule อัตโนมัติ
+  ฟังก์ชันหลัก:
+  • สแกนท่อ Conduit รอบบ่อไฟฟ้าอัตโนมัติทั้ง 4 ด้าน (รองรับบ่อที่หมุนทุกองศา)
+  • ตรวจจับจำนวนรู, รหัส Profile (D1-D26), ระยะ Offset และระดับความสูงท่อ
+  • คำนวณความลึกบ่อ (CNT_Inside Depth) อัตโนมัติตามระยะห่างก้นบ่อขั้นต่ำ
+  • เจาะและปิดรูผนังบ่ออัตโนมัติผ่าน Instance Parameters (ไม่ต้องสร้าง Family Type เพิ่ม)
+  • อัปเดตตาราง Schedule (SCD) ให้อัตโนมัติ 100%
+
+author: "OHM282"
+description: "Automated Electrical Chamber Void, Depth & Schedule Synchronizer. / เครื่องมือเจาะรูผนังบ่อไฟฟ้า คำนวณความลึก และซิงค์ Schedule อัตโนมัติ"
+
+engine:
+  persistent: true
+  full_frame: true

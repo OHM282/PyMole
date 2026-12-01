@@ -1,0 +1,22 @@
+title: "OVA\nCHK"
+
+tooltip: |
+  🇬🇧 [EN] OVA CHK - Revit Links Overlay vs Attachment Checker & Fixer
+  Detects and fixes Revit Link reference types (Overlay vs Attachment) to prevent nested link bloat and model checker errors.
+  Key Features:
+  • Detects Revit Links set to "Attachment" that trigger Autodesk Model Checker errors.
+  • 1-Click Auto-Fix to convert all Attachment links to Overlay.
+  • Prevents unintended nested link duplication and excessive project file size growth.
+  • Displays load status, Type/Instance Element IDs, Workset, and file Path.
+  • Select and zoom directly to link instances in Revit.
+
+  🇹🇭 [TH] OVA CHK - เครื่องมือตรวจสอบและแก้ไขประเภทการเชื่อมโยง Revit Links (Overlay vs Attachment)
+  ฟังก์ชันหลัก:
+  • ตรวจจับลิงก์ที่ถูกตั้งค่าเป็น "Attachment" ซึ่งทำให้เกิด Error ใน Autodesk Model Checker
+  • แก้ไขปัญหาอัตโนมัติในคลิกเดียว (เปลี่ยนเป็น Overlay ทั้งหมด)
+  • ป้องกันการเกิด Nested Links ซ้อนทับและป้องกันขนาดไฟล์โครงการบวม
+  • แสดงรายงานสถานะ Load, Element IDs (Type ID และ Instance IDs), Workset และ Path
+  • สามารถเลือกและซูมดูโมเดลลิงก์ใน Revit ได้ทันที
+
+author: "OHM282"
+description: "Revit Links Overlay vs Attachment Checker & 1-Click Fixer. / เครื่องมือตรวจสอบและแก้ไข Revit Links จาก Attachment เป็น Overlay"

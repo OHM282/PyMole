@@ -1,0 +1,27 @@
+title: "Depth\nCHK"
+
+tooltip: |
+  🇬🇧 [EN] Depth CHK - Underground Duct & Conduit Burial Depth Inspector
+  Inspects burial depth of underground Ducts and Conduits against road and ground surface elevations.
+  Key Features:
+  • Freely select source model (e.g., sdt-ele) and reference surface model (e.g., sdt-campus) from Active Doc or Revit Links.
+  • Dynamic Scan & Mapping: Automatically scans surface Categories/Types, Worksets, and ELV/LV system parameters without hardcoded names.
+  • Multi-Point Sampling along pipe/duct runs, measuring accurately from the Top of Pipe/Duct.
+  • Standard Criteria: Road >= 600 mm | Other Surface Duct >= 500 mm | Conduit ELV >= 450 mm | Conduit LV >= 500 mm.
+  • Temporary red highlight on non-compliant elements (Active & Link), with Focus, 3D Section Box, and CSV Export.
+
+  🇹🇭 [TH] Depth CHK - เครื่องมือตรวจสอบความลึกการฝังท่อ Duct และ Conduit ใต้ดิน
+  ตรวจสอบระยะความลึกการฝังท่อเทียบกับระดับผิวถนนและพื้นผิวอ้างอิงอื่น ๆ ในโมเดล
+  ฟังก์ชันหลัก:
+  • เลือกไฟล์ต้นทาง (เช่น sdt-ele) และไฟล์พื้นผิวอ้างอิง (เช่น sdt-campus) ได้อิสระทั้งจาก Active Doc และ Revit Link
+  • Dynamic Scan & Mapping: สแกน Category/Type ถนน-พื้นผิว, Workset และ Parameter ระบบ ELV/LV จากโมเดลจริงโดยไม่ยึดติดชื่อตายตัว
+  • สุ่มตรวจหลายจุดตลอดแนวท่อ (Multi-Point Sampling) พร้อมคำนวณจากผิวบนสุดของท่อ (Top of Pipe/Duct)
+  • เกณฑ์มาตรฐาน: ถนน >= 600 mm | Duct พื้นผิวอื่น >= 500 mm | Conduit ELV >= 450 mm | Conduit LV >= 500 mm
+  • ไฮไลต์สีแดงชั่วคราวบนชิ้นงานที่ไม่ผ่านเกณฑ์ (รองรับทั้ง Active และ Link) พร้อม Focus / Section Box / Export CSV
+
+author: "OHM282"
+description: "Underground Duct & Conduit burial depth QA/QC checker against road/surface levels. / เครื่องมือตรวจสอบความลึกการฝังท่อ Duct และ Conduit ใต้ดินเทียบกับระดับผิวถนน"
+
+engine:
+  persistent: true
+  full_frame: true
