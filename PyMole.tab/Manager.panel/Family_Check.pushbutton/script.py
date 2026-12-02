@@ -13,6 +13,7 @@ import re
 import sys
 import codecs
 import csv
+import tempfile
 import traceback
 import System
 import clr
@@ -24,15 +25,12 @@ try:
     clr.AddReference("PresentationCore")
     clr.AddReference("WindowsBase")
     from System.Windows.Forms import (
-        Application as WinFormsApp,
         SaveFileDialog,
         DialogResult,
-        MessageBox,
-        MessageBoxButtons,
-        MessageBoxIcon
     )
     from System.Windows.Markup import XamlReader
     from System.Windows.Media import Brushes, ColorConverter
+    from System.Windows.Threading import DispatcherTimer
     from System.Windows import Visibility as WpfVisibility
     from System.Collections.Generic import List as ClrList
 except Exception as e:
@@ -171,10 +169,15 @@ class RevitAsyncActionHandler(IExternalEventHandler):
             if self.action:
                 self.action(ui_application)
         except Exception:
+            if self.owner:
+                self.owner.is_scanning = False
+                self.owner.cancel_requested = False
+                self.owner.btn_cancel_scan.Visibility = WpfVisibility.Collapsed
+                self.owner.set_busy(False)
             forms.alert(traceback.format_exc(), title="Family Health Error")
         finally:
             self.action = None
-            if self.owner:
+            if self.owner and not self.owner.is_scanning:
                 self.owner.set_busy(False)
 
     def GetName(self):
@@ -192,6 +195,11 @@ class FamilyHealthForm(object):
         self.current_filter = "ALL"
         self.cancel_requested = False
         self.is_scanning = False
+        self._scan_families = []
+        self._scan_index = 0
+        self._inst_map = {}
+        self._batch_size = 10
+        self._scan_log_path = os.path.join(tempfile.gettempdir(), "PyMole_FamilyCheck_LastScan.log")
 
         # Load XAML
         with codecs.open(xaml_path, "r", "utf-8") as f:
@@ -203,8 +211,14 @@ class FamilyHealthForm(object):
         self.revit_handler.owner = self
         self.revit_event = ExternalEvent.Create(self.revit_handler)
 
+        # Timer to schedule next batch cleanly outside ExternalEvent.Execute
+        self._batch_timer = DispatcherTimer()
+        self._batch_timer.Interval = System.TimeSpan.FromMilliseconds(15)
+        self._batch_timer.Tick += self._on_batch_timer_tick
+
         self._bind_controls()
         self._bind_events()
+        self.window.Closed += self._on_window_closed
 
     def _bind_controls(self):
         # DataGrid
@@ -280,8 +294,23 @@ class FamilyHealthForm(object):
         except Exception:
             pass
 
+    def _on_window_closed(self, sender, args):
+        self.cancel_requested = True
+        try:
+            self._batch_timer.Stop()
+        except Exception:
+            pass
+        if self in OPEN_FORMS:
+            OPEN_FORMS.remove(self)
+
+    def _on_batch_timer_tick(self, sender, args):
+        self._batch_timer.Stop()
+        if self.is_scanning and not self.cancel_requested:
+            self.revit_handler.action = self._scan_next_batch
+            self.revit_event.Raise()
+
     # ------------------------------------------------------------------
-    # Audit Execution (Safe & Non-blocking)
+    # Audit Execution (Chunked ExternalEvent - Revit Thread Safe)
     # ------------------------------------------------------------------
     def cancel_audit(self):
         if self.is_scanning:
@@ -294,119 +323,174 @@ class FamilyHealthForm(object):
 
         self.is_scanning = True
         self.cancel_requested = False
+        self._scan_families = []
+        self._scan_index = 0
+        self._inst_map = {}
+        self.all_items = []
         self.set_busy(True)
         self.btn_cancel_scan.Visibility = WpfVisibility.Visible
         self.pb_scan.Value = 0
+        self.lbl_progress_status.Text = "กำลังเตรียมข้อมูล Family ในโครงการ..."
 
-        # Run on Revit Thread via ExternalEvent or direct loop if already modal/modeless context
-        self._execute_scan()
+        # Run inside valid Revit API ExternalEvent context (never call EditFamily from raw WPF click!)
+        self.revit_handler.action = self._scan_next_batch
+        self.revit_event.Raise()
 
-    def _execute_scan(self):
+    def _write_scan_log(self, text):
         try:
-            all_fams = list(DB.FilteredElementCollector(self.doc).OfClass(DB.Family).ToElements())
-            total = len(all_fams)
-            if total == 0:
-                forms.alert("ไม่พบ Family ในโครงการนี้", title="Family Health")
-                return
+            with codecs.open(self._scan_log_path, "a", "utf-8") as lf:
+                lf.write(text + "\n")
+        except Exception:
+            pass
 
-            self.lbl_progress_status.Text = "กำลังนับจำนวนการวางชิ้นงาน (Instance Usage)..."
-            WinFormsApp.DoEvents()
+    def _scan_next_batch(self, ui_app):
+        try:
+            # First batch: collect families & build instance usage map
+            if self._scan_index == 0 and not self._scan_families:
+                try:
+                    if os.path.exists(self._scan_log_path):
+                        os.remove(self._scan_log_path)
+                except Exception:
+                    pass
 
-            # Fast Instance Map: Count placed instances across project in one pass
-            inst_map = {}
-            try:
-                inst_col = DB.FilteredElementCollector(self.doc).OfClass(DB.FamilyInstance).WhereElementIsNotElementType()
-                for inst in inst_col:
-                    try:
-                        sym = inst.Symbol
-                        if sym and sym.Family:
-                            fid = get_id_value(sym.Family.Id)
-                            inst_map[fid] = inst_map.get(fid, 0) + 1
-                    except Exception:
-                        pass
-            except Exception:
-                pass
+                self._scan_families = list(
+                    DB.FilteredElementCollector(self.doc).OfClass(DB.Family).ToElements()
+                )
+                if not self._scan_families:
+                    self._finish_scan(cancelled=False, empty=True)
+                    return
 
-            self.all_items = []
-            
-            # Start loop
-            for idx, fam in enumerate(all_fams):
+                self._inst_map = {}
+                try:
+                    inst_col = (
+                        DB.FilteredElementCollector(self.doc)
+                        .OfClass(DB.FamilyInstance)
+                        .WhereElementIsNotElementType()
+                    )
+                    for inst in inst_col:
+                        try:
+                            sym = inst.Symbol
+                            if sym and sym.Family:
+                                fid = get_id_value(sym.Family.Id)
+                                self._inst_map[fid] = self._inst_map.get(fid, 0) + 1
+                        except Exception:
+                            pass
+                except Exception:
+                    pass
+
+            total = len(self._scan_families)
+            end_idx = min(self._scan_index + self._batch_size, total)
+
+            for idx in range(self._scan_index, end_idx):
                 if self.cancel_requested:
                     break
 
+                fam = self._scan_families[idx]
+                if fam is None or not fam.IsValidObject:
+                    continue
+
                 fid = get_id_value(fam.Id)
-                inst_count = inst_map.get(fid, 0)
+                fname = fam.Name if hasattr(fam, "Name") and fam.Name else "<Unnamed>"
+                inst_count = self._inst_map.get(fid, 0)
 
                 # 1. Pre-filter In-Place
                 if fam.IsInPlace:
                     item = FamilyHealthItem(
-                        fam, "IN_PLACE", 
+                        fam, "IN_PLACE",
                         "Model In-Place (เป็นองค์ประกอบเฉพาะที่ ไม่สามารถเปิดแก้ไขแบบ Family ปกติได้)",
                         instance_count=inst_count
                     )
                 # 2. Pre-filter Uneditable / System
                 elif not fam.IsEditable:
                     item = FamilyHealthItem(
-                        fam, "SYSTEM", 
+                        fam, "SYSTEM",
                         "System / Internal Component (ฝังอยู่ในระบบของ Revit ไม่สามารถเปิดไฟล์แยกได้)",
                         instance_count=inst_count
                     )
-                # 3. Standard Loadable Family -> Deep Health Check
+                # 3. Standard Loadable Family -> Deep Health Check (valid ExternalEvent context)
                 else:
+                    self._write_scan_log("TRY\t{}\t{}".format(fid, fname))
+                    fam_doc = None
                     try:
-                        # CRITICAL: doc.EditFamily MUST run outside any open Transaction
                         fam_doc = self.doc.EditFamily(fam)
                         if fam_doc:
-                            fam_doc.Close(False)  # Close immediately to free memory
                             item = FamilyHealthItem(
-                                fam, "PASS", 
+                                fam, "PASS",
                                 "สมบูรณ์ (เปิดและอ่านข้อมูลสำเร็จ)",
                                 instance_count=inst_count
                             )
                         else:
                             item = FamilyHealthItem(
-                                fam, "CORRUPT", 
+                                fam, "CORRUPT",
                                 "ไม่สามารถโหลดข้อมูลได้ (Revit ส่งคืนค่าว่าง)",
                                 instance_count=inst_count
                             )
                     except Exception as ex:
                         err_line = str(ex).split("\n")[0].strip()
                         item = FamilyHealthItem(
-                            fam, "CORRUPT", 
+                            fam, "CORRUPT",
                             "เปิดแก้ไขไม่ได้: {}".format(err_line),
                             instance_count=inst_count
                         )
+                    finally:
+                        if fam_doc is not None:
+                            try:
+                                fam_doc.Close(False)
+                            except Exception:
+                                pass
 
                 self.all_items.append(item)
 
-                # Update progress every 5 items or at the end
-                if idx % 5 == 0 or idx == total - 1:
-                    pct = int(((idx + 1) * 100.0) / total)
-                    self.pb_scan.Value = pct
-                    self.lbl_progress_status.Text = "กำลังตรวจสอบ ({}/{}): {}".format(
-                        idx + 1, total, fam.Name if hasattr(fam, "Name") else ""
-                    )
-                    # Non-blocking UI yield
-                    WinFormsApp.DoEvents()
+            self._scan_index = end_idx
 
-            # Finalize scan
-            if self.cancel_requested:
-                self.lbl_progress_status.Text = "หยุดการสแกนแล้ว (ตรวจไปแล้ว {} / {} รายการ)".format(
-                    len(self.all_items), total
-                )
-            else:
-                self.pb_scan.Value = 100
-                self.lbl_progress_status.Text = "การตรวจสอบเสร็จสมบูรณ์ ทั้งหมด {} รายการ".format(total)
-
+            # Update Progress & live KPI/Grid after each batch
+            pct = int((self._scan_index * 100.0) / total) if total > 0 else 100
+            self.pb_scan.Value = pct
+            last_name = ""
+            if self.all_items:
+                last_name = self.all_items[-1].FamilyName
+            self.lbl_progress_status.Text = "กำลังตรวจสอบ ({}/{}): {}".format(
+                self._scan_index, total, last_name
+            )
             self.apply_filter()
 
+            # Schedule next batch or finish
+            if self.cancel_requested:
+                self._finish_scan(cancelled=True)
+            elif self._scan_index < total:
+                self._batch_timer.Start()
+            else:
+                self._finish_scan(cancelled=False)
+
         except Exception as e:
-            forms.alert("เกิดข้อผิดพลาดระหว่างสแกน: {}".format(e), title="Family Health Error")
-        finally:
-            self.is_scanning = False
-            self.cancel_requested = False
-            self.set_busy(False)
-            self.btn_cancel_scan.Visibility = WpfVisibility.Collapsed
+            self._finish_scan(cancelled=False, error_msg=str(e))
+
+    def _finish_scan(self, cancelled=False, empty=False, error_msg=None):
+        try:
+            self._batch_timer.Stop()
+        except Exception:
+            pass
+
+        total = len(self._scan_families)
+        if empty:
+            self.lbl_progress_status.Text = "ไม่พบ Family ในโครงการนี้"
+            forms.alert("ไม่พบ Family ในโครงการนี้", title="Family Health")
+        elif error_msg:
+            self.lbl_progress_status.Text = "เกิดข้อผิดพลาดระหว่างสแกน"
+            forms.alert("เกิดข้อผิดพลาดระหว่างสแกน: {}".format(error_msg), title="Family Health Error")
+        elif cancelled:
+            self.lbl_progress_status.Text = "หยุดการสแกนแล้ว (ตรวจไปแล้ว {} / {} รายการ)".format(
+                len(self.all_items), total
+            )
+        else:
+            self.pb_scan.Value = 100
+            self.lbl_progress_status.Text = "การตรวจสอบเสร็จสมบูรณ์ ทั้งหมด {} รายการ".format(total)
+
+        self.is_scanning = False
+        self.cancel_requested = False
+        self.set_busy(False)
+        self.btn_cancel_scan.Visibility = WpfVisibility.Collapsed
+        self.apply_filter()
 
     # ------------------------------------------------------------------
     # Filtering & UI Rendering

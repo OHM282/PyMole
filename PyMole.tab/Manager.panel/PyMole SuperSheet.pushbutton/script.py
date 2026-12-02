@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 import os
 import re
+import csv
+import codecs
 import json
 import traceback
 import clr
@@ -27,16 +29,19 @@ from System.Windows.Controls import (
     TextBlock, TextBox, Button, DataGrid, DataGridCheckBoxColumn, 
     DataGridTextColumn, Orientation, DataGridLength, DataGridLengthUnitType, 
     ComboBox, ListBox, CheckBox, DataGridSelectionMode, Expander, WrapPanel,
-    DataGridTemplateColumn, ScrollViewer, ScrollBarVisibility
+    DataGridTemplateColumn, ScrollViewer, ScrollBarVisibility, Canvas
 )
 from System.Windows.Controls.Primitives import ToggleButton, Popup, PlacementMode
-from System.Windows.Input import KeyEventHandler, Key
-from System.Windows.Media import SolidColorBrush, ColorConverter, FontFamily
+from System.Windows.Input import KeyEventHandler, Key, Cursors
+from System.Windows.Media import SolidColorBrush, ColorConverter, FontFamily, Geometry
+from System.Windows.Shapes import Ellipse, Path as WpfPath
 
 doc = revit.doc
 THIS_DIR = os.path.dirname(__file__)
-CONFIG_FILE = os.path.join(THIS_DIR, 'p13_supersheet_config.json')
-LAST_SETTING_FILE = os.path.join(THIS_DIR, 'p13_last_settings.json')
+CONFIG_FILE = os.path.join(THIS_DIR, 'pymole_supersheet_config.json')
+LAST_SETTING_FILE = os.path.join(THIS_DIR, 'pymole_last_settings.json')
+LEGACY_CONFIG_FILE = os.path.join(THIS_DIR, 'p13_supersheet_config.json')
+LEGACY_LAST_SETTING_FILE = os.path.join(THIS_DIR, 'p13_last_settings.json')
 
 # --- MODERN LIGHT THEME COLORS ---
 def hex_brush(hex_code):
@@ -52,6 +57,41 @@ BTN_PRIMARY = hex_brush("#10b981")  # Emerald Green
 BTN_DANGER = hex_brush("#ef4444")   # Red
 BORDER_LINE = hex_brush("#cbd5e1")  # Light gray border
 
+# Row & Badge Palettes
+ROW_CHECKED_BG = hex_brush("#ecfdf5")    # Soft Emerald for checked rows
+ROW_DUP_BG = hex_brush("#fef2f2")        # Soft Red for duplicate filenames
+ROW_ALT_BG = hex_brush("#f8fafc")        # Subtle alternating row
+DUP_TEXT_FG = hex_brush("#dc2626")       # Red text for duplicate preview
+
+GROUP_PALETTE = [
+    (hex_brush("#dbeafe"), hex_brush("#1d4ed8")),  # Blue
+    (hex_brush("#ede9fe"), hex_brush("#6d28d9")),  # Purple
+    (hex_brush("#ffedd5"), hex_brush("#c2410c")),  # Orange
+    (hex_brush("#dcfce7"), hex_brush("#15803d")),  # Green
+    (hex_brush("#fce7f3"), hex_brush("#be185d")),  # Pink
+    (hex_brush("#cffafe"), hex_brush("#0e7490")),  # Cyan
+]
+GROUP_UNKNOWN_COLORS = (hex_brush("#fef3c7"), hex_brush("#b45309"))  # Amber warning for ???
+
+SUB_PALETTE = [
+    (hex_brush("#e0f2fe"), hex_brush("#0369a1")),  # Sky
+    (hex_brush("#f3e8ff"), hex_brush("#7e22ce")),  # Violet
+    (hex_brush("#fef9c3"), hex_brush("#a16207")),  # Yellow
+    (hex_brush("#d1fae5"), hex_brush("#047857")),  # Teal
+    (hex_brush("#ffe4e6"), hex_brush("#be123c")),  # Rose
+    (hex_brush("#f1f5f9"), hex_brush("#475569")),  # Slate
+]
+SUB_EMPTY_COLORS = (hex_brush("#ffffff00"), hex_brush("#94a3b8"))
+REV_BADGE_BG = hex_brush("#e2e8f0")
+REV_BADGE_FG = hex_brush("#334155")
+REV_EMPTY_BG = hex_brush("#00000000")
+
+def _pick_palette_colors(name, palette):
+    if not name:
+        return palette[-1]
+    h = sum((idx + 1) * ord(ch) for idx, ch in enumerate(name))
+    return palette[h % len(palette)]
+
 # --- DATA CLASS ---
 class ExportItem(object):
     def __init__(self, obj, browser_org=None):
@@ -62,7 +102,23 @@ class ExportItem(object):
         self.Name = obj.Name or ""
         self.Revision = self._get_rev()
         self.ViewGroup, self.SubGroup = self._get_groups(browser_org)
-        self.PreviewName = "" 
+        self.PreviewName = ""
+        self.IsDuplicate = False
+        self.PreviewFg = TEXT_MAIN
+        self.DupTooltip = None
+
+        if self.ViewGroup == "???":
+            self.GroupBg, self.GroupFg = GROUP_UNKNOWN_COLORS
+        else:
+            self.GroupBg, self.GroupFg = _pick_palette_colors(self.ViewGroup, GROUP_PALETTE)
+
+        if self.SubGroup:
+            self.SubBg, self.SubFg = _pick_palette_colors(self.SubGroup, SUB_PALETTE)
+        else:
+            self.SubBg, self.SubFg = SUB_EMPTY_COLORS
+
+        self.RevBg = REV_BADGE_BG if self.Revision else REV_EMPTY_BG
+        self.RevFg = REV_BADGE_FG if self.Revision else TEXT_MUTED
 
     def _get_rev(self):
         try:
@@ -160,7 +216,7 @@ class ExportItem(object):
 # --- MAIN APP ---
 class SuperSheetsUltimate(Window):
     def __init__(self):
-        self.Title = "P13 SuperSheets 2026 | Professional Edition"
+        self.Title = "PyMole SuperSheet 2026 | Professional Edition"
         self.Width = 1400 
         self.Height = 1050
         self.WindowStartupLocation = WindowStartupLocation.CenterScreen
@@ -201,6 +257,133 @@ class SuperSheetsUltimate(Window):
         card.Child = sp
         return card
 
+    def _make_badge_column(self, header, text_path, bg_path, fg_path, width, tooltip_path=None, align_center=True):
+        border_factory = FrameworkElementFactory(Border)
+        border_factory.SetBinding(Border.BackgroundProperty, Binding(bg_path))
+        border_factory.SetValue(Border.CornerRadiusProperty, CornerRadius(4))
+        border_factory.SetValue(Border.PaddingProperty, Thickness(6, 2, 6, 2))
+        border_factory.SetValue(Border.MarginProperty, Thickness(2, 2, 2, 2))
+        if align_center:
+            border_factory.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center)
+        border_factory.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center)
+        if tooltip_path:
+            border_factory.SetBinding(FrameworkElement.ToolTipProperty, Binding(tooltip_path))
+
+        tb_factory = FrameworkElementFactory(TextBlock)
+        tb_factory.SetBinding(TextBlock.TextProperty, Binding(text_path))
+        tb_factory.SetBinding(TextBlock.ForegroundProperty, Binding(fg_path))
+        tb_factory.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold)
+        tb_factory.SetValue(TextBlock.FontSizeProperty, 11.5)
+        tb_factory.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center)
+        border_factory.AppendChild(tb_factory)
+
+        dt = DataTemplate()
+        dt.VisualTree = border_factory
+
+        col = DataGridTemplateColumn()
+        col.Header = header
+        col.CellTemplate = dt
+        col.Width = DataGridLength(width)
+        col.SortMemberPath = text_path
+        return col
+
+    def _create_mole_mascot(self):
+        canvas = Canvas(Width=58, Height=46, Cursor=Cursors.Hand, ToolTip="Click me! 🐾")
+
+        def add_ellipse(w, h, fill, left, top, stroke=None, stroke_t=0):
+            el = Ellipse(Width=w, Height=h, Fill=hex_brush(fill))
+            if stroke:
+                el.Stroke = hex_brush(stroke)
+                el.StrokeThickness = stroke_t
+            Canvas.SetLeft(el, left)
+            Canvas.SetTop(el, top)
+            canvas.Children.Add(el)
+            return el
+
+        # Dirt mound
+        add_ellipse(54, 18, "#92400e", 2, 30, "#78350f", 1)
+        add_ellipse(46, 12, "#b45309", 6, 33)
+
+        # Ears
+        add_ellipse(13, 13, "#5c3a21", 8, 12)
+        add_ellipse(7, 7, "#fbcfe8", 11, 15)
+        add_ellipse(13, 13, "#5c3a21", 37, 12)
+        add_ellipse(7, 7, "#fbcfe8", 40, 15)
+
+        # Head / Body
+        add_ellipse(36, 30, "#7c4d2b", 11, 10, "#451a03", 1.2)
+        # Light belly/snout patch
+        add_ellipse(24, 16, "#d6b89c", 17, 20)
+
+        # Cute Yellow BIM Hard-Hat
+        add_ellipse(26, 13, "#facc15", 16, 4, "#ca8a04", 1)
+        hat_brim = Border(Width=32, Height=4, Background=hex_brush("#eab308"), CornerRadius=CornerRadius(2))
+        Canvas.SetLeft(hat_brim, 13)
+        Canvas.SetTop(hat_brim, 13)
+        canvas.Children.Add(hat_brim)
+
+        # Eyes + highlights
+        self._mole_eye_l = add_ellipse(5, 5, "#0f172a", 19, 19)
+        self._mole_eye_r = add_ellipse(5, 5, "#0f172a", 34, 19)
+        add_ellipse(1.8, 1.8, "#ffffff", 20, 20)
+        add_ellipse(1.8, 1.8, "#ffffff", 35, 20)
+
+        # Rosy cheeks
+        add_ellipse(6, 4, "#fda4af", 14, 24)
+        add_ellipse(6, 4, "#fda4af", 38, 24)
+
+        # Pink nose
+        add_ellipse(7, 5, "#fb7185", 25.5, 23)
+
+        # Cute smile
+        smile = WpfPath(Stroke=hex_brush("#451a03"), StrokeThickness=1.4)
+        smile.Data = Geometry.Parse("M 25,29 Q 29,33 33,29")
+        canvas.Children.Add(smile)
+
+        # Little paws gripping dirt
+        add_ellipse(9, 7, "#7c4d2b", 12, 32, "#451a03", 1)
+        add_ellipse(9, 7, "#7c4d2b", 37, 32, "#451a03", 1)
+
+        canvas.MouseLeftButtonDown += self._on_mole_click
+        return canvas
+
+    def _on_mole_click(self, s, e):
+        msgs = [
+            "ขุดให้ไว ส่งแบบให้ทันนะ! 🐾",
+            "อย่าลืมเช็คชื่อไฟล์ซ้ำก่อนปริ้นน้า~",
+            "PyMole พร้อมลุย! กด Export ได้เลย ✨",
+            "ติ๊กหลายแผ่นก็บ่ยั่น ตุ่นจัดให้! 💪"
+        ]
+        self._mole_msg_idx = (getattr(self, '_mole_msg_idx', 0) + 1) % len(msgs)
+        if hasattr(self, 'lblMoleSpeech'):
+            self.lblMoleSpeech.Text = msgs[self._mole_msg_idx]
+        try:
+            # Cute blink toggle
+            h = 1.5 if self._mole_eye_l.Height > 2 else 5
+            self._mole_eye_l.Height = h
+            self._mole_eye_r.Height = h
+        except:
+            pass
+
+    def _update_mole_speech(self, checked_count=None, dup_count=None):
+        if not hasattr(self, 'lblMoleSpeech'):
+            return
+        if dup_count and dup_count > 0:
+            self.lblMoleSpeech.Text = "อุ๊ย! เจอชื่อไฟล์ซ้ำ {} แผ่นนะ ⚠️".format(dup_count)
+            if hasattr(self, 'borderMoleSpeech'):
+                self.borderMoleSpeech.Background = ROW_DUP_BG
+                self.borderMoleSpeech.BorderBrush = DUP_TEXT_FG
+        elif checked_count and checked_count > 0:
+            self.lblMoleSpeech.Text = "เลือกแล้ว {} แผ่น พร้อมขุด! 🐾".format(checked_count)
+            if hasattr(self, 'borderMoleSpeech'):
+                self.borderMoleSpeech.Background = hex_brush("#fefce8")
+                self.borderMoleSpeech.BorderBrush = hex_brush("#fde047")
+        else:
+            self.lblMoleSpeech.Text = "สวัสดี! เลือกแบบที่จะ Export ได้เลย 🐾"
+            if hasattr(self, 'borderMoleSpeech'):
+                self.borderMoleSpeech.Background = hex_brush("#fefce8")
+                self.borderMoleSpeech.BorderBrush = hex_brush("#fde047")
+
     def _setup_ui(self):
         root_grid = Grid()
         root_grid.RowDefinitions.Add(RowDefinition(Height=GridLength.Auto)) 
@@ -209,11 +392,15 @@ class SuperSheetsUltimate(Window):
         self.Content = root_grid
 
         # 1. HEADER
-        header_border = Border(Background=hex_brush("#ffffff"), Padding=Thickness(20, 15, 20, 15), 
+        header_border = Border(Background=hex_brush("#ffffff"), Padding=Thickness(20, 10, 20, 10), 
                                BorderBrush=BORDER_LINE, BorderThickness=Thickness(0,0,0,1))
-        header_sp = StackPanel(Orientation=Orientation.Horizontal)
+        header_grid = Grid()
+        header_grid.ColumnDefinitions.Add(ColumnDefinition(Width=GridLength(1, GridUnitType.Star)))
+        header_grid.ColumnDefinitions.Add(ColumnDefinition(Width=GridLength.Auto))
+
+        header_sp = StackPanel(Orientation=Orientation.Horizontal, VerticalAlignment=VerticalAlignment.Center)
         
-        header_sp.Children.Add(TextBlock(Text="🖨️ P13 SUPERSHEETS", FontWeight=FontWeights.Bold, 
+        header_sp.Children.Add(TextBlock(Text="🐾 PYMOLE SUPERSHEET", FontWeight=FontWeights.Bold, 
                                         FontSize=18, Foreground=TEXT_MAIN, 
                                         VerticalAlignment=VerticalAlignment.Center, Margin=Thickness(0,0,25,0)))
         
@@ -225,23 +412,39 @@ class SuperSheetsUltimate(Window):
         self.txtProfileName = TextBox(Width=120, Height=30, Margin=Thickness(10,0,0,0), VerticalContentAlignment=VerticalAlignment.Center)
         header_sp.Children.Add(self.txtProfileName)
         
-        btn_save = Button(Content="Save", Width=60, Margin=Thickness(5,0,0,0), Background=ACCENT, Foreground=TEXT_INVERT, BorderThickness=Thickness(0))
+        btn_save = Button(Content="Save", Width=60, Height=30, Margin=Thickness(5,0,0,0), Background=ACCENT, Foreground=TEXT_INVERT, BorderThickness=Thickness(0))
         btn_save.Click += self._on_save_profile
         header_sp.Children.Add(btn_save)
         
-        btn_del = Button(Content="Delete", Width=60, Margin=Thickness(5,0,0,0), Background=BTN_DANGER, Foreground=TEXT_INVERT, BorderThickness=Thickness(0))
+        btn_del = Button(Content="Delete", Width=60, Height=30, Margin=Thickness(5,0,0,0), Background=BTN_DANGER, Foreground=TEXT_INVERT, BorderThickness=Thickness(0))
         btn_del.Click += self._on_delete_profile
         header_sp.Children.Add(btn_del)
 
-        btn_exp_p = Button(Content="Export Config", Width=90, Margin=Thickness(20,0,0,0), Background=hex_brush("#f1f5f9"))
+        btn_exp_p = Button(Content="Export Config", Width=90, Height=30, Margin=Thickness(20,0,0,0), Background=hex_brush("#f1f5f9"))
         btn_exp_p.Click += self._on_export_config
         header_sp.Children.Add(btn_exp_p)
 
-        btn_imp_p = Button(Content="Import Config", Width=90, Margin=Thickness(5,0,0,0), Background=hex_brush("#f1f5f9"))
+        btn_imp_p = Button(Content="Import Config", Width=90, Height=30, Margin=Thickness(5,0,0,0), Background=hex_brush("#f1f5f9"))
         btn_imp_p.Click += self._on_import_config
         header_sp.Children.Add(btn_imp_p)
+
+        Grid.SetColumn(header_sp, 0)
+        header_grid.Children.Add(header_sp)
+
+        # Cute Peeking Mole Mascot + Speech Bubble on right side of Header
+        mole_panel = StackPanel(Orientation=Orientation.Horizontal, VerticalAlignment=VerticalAlignment.Center, Margin=Thickness(15,0,0,0))
+        self.borderMoleSpeech = Border(Background=hex_brush("#fefce8"), BorderBrush=hex_brush("#fde047"), BorderThickness=Thickness(1),
+                                       CornerRadius=CornerRadius(10), Padding=Thickness(10, 5, 10, 5), Margin=Thickness(0,0,8,0),
+                                       VerticalAlignment=VerticalAlignment.Center)
+        self.lblMoleSpeech = TextBlock(Text="สวัสดี! เลือกแบบที่จะ Export ได้เลย 🐾", FontSize=12, FontWeight=FontWeights.SemiBold, Foreground=TEXT_MAIN)
+        self.borderMoleSpeech.Child = self.lblMoleSpeech
+        mole_panel.Children.Add(self.borderMoleSpeech)
+        mole_panel.Children.Add(self._create_mole_mascot())
+
+        Grid.SetColumn(mole_panel, 1)
+        header_grid.Children.Add(mole_panel)
         
-        header_border.Child = header_sp
+        header_border.Child = header_grid
         Grid.SetRow(header_border, 0); root_grid.Children.Add(header_border)
 
         # 2. MAIN LAYOUT
@@ -253,7 +456,7 @@ class SuperSheetsUltimate(Window):
         # -- Export Settings (Card 1) --
         main_format_panel = StackPanel()
         
-        sp_f = StackPanel(Orientation=Orientation.Horizontal, Margin=Thickness(0,0,0,10))
+        sp_f = WrapPanel(Orientation=Orientation.Horizontal, Margin=Thickness(0,0,0,10))
         self.chkPDF = CheckBox(Content="PDF", IsChecked=True, Foreground=TEXT_MAIN, VerticalAlignment=VerticalAlignment.Center, Margin=Thickness(0,0,15,0))
         self.chkDWG = CheckBox(Content="DWG", Foreground=TEXT_MAIN, VerticalAlignment=VerticalAlignment.Center, Margin=Thickness(0,0,15,0))
         
@@ -261,13 +464,26 @@ class SuperSheetsUltimate(Window):
         self.chkNWC = CheckBox(Content="NWC", VerticalAlignment=VerticalAlignment.Center, Margin=Thickness(0,0,15,0), Visibility=Visibility.Collapsed)
         sp_f.Children.Add(self.chkPDF); sp_f.Children.Add(self.chkDWG); sp_f.Children.Add(self.chkIFC); sp_f.Children.Add(self.chkNWC)
         
-        sp_f.Children.Add(TextBlock(Text="| Color: ", Foreground=TEXT_MUTED, VerticalAlignment=VerticalAlignment.Center, Margin=Thickness(10,0,5,0)))
-        self.cboColor = ComboBox(Width=90, Height=28); self.cboColor.Items.Add("Color"); self.cboColor.Items.Add("B&W"); self.cboColor.SelectedIndex = 0
+        sp_f.Children.Add(TextBlock(Text="| Color: ", Foreground=TEXT_MUTED, VerticalAlignment=VerticalAlignment.Center, Margin=Thickness(5,0,5,0)))
+        self.cboColor = ComboBox(Width=95, Height=28, VerticalContentAlignment=VerticalAlignment.Center)
+        self.cboColor.Items.Add("Color"); self.cboColor.Items.Add("B&W"); self.cboColor.Items.Add("Grayscale"); self.cboColor.SelectedIndex = 0
         sp_f.Children.Add(self.cboColor)
+
+        sp_f.Children.Add(TextBlock(Text="  Zoom: ", Foreground=TEXT_MUTED, VerticalAlignment=VerticalAlignment.Center, Margin=Thickness(5,0,5,0)))
+        self.cboZoom = ComboBox(Width=105, Height=28, VerticalContentAlignment=VerticalAlignment.Center)
+        self.cboZoom.Items.Add("100%"); self.cboZoom.Items.Add("Fit to Page"); self.cboZoom.SelectedIndex = 0
+        sp_f.Children.Add(self.cboZoom)
+
+        sp_f.Children.Add(TextBlock(Text="  DWG Setup: ", Foreground=TEXT_MUTED, VerticalAlignment=VerticalAlignment.Center, Margin=Thickness(10,0,5,0)))
+        self.cboDwgSetup = ComboBox(Width=160, Height=28, VerticalContentAlignment=VerticalAlignment.Center)
+        sp_f.Children.Add(self.cboDwgSetup)
         
         self.chkCombine = CheckBox(Content="Combine PDF", Foreground=TEXT_MAIN, Margin=Thickness(20,0,0,0), VerticalAlignment=VerticalAlignment.Center)
         self.chkCombine.Checked += self._toggle_ui; self.chkCombine.Unchecked += self._toggle_ui
         sp_f.Children.Add(self.chkCombine)
+
+        self.chkCombinePerGroup = CheckBox(Content="Combine per Group", Foreground=ACCENT, FontWeight=FontWeights.SemiBold, Margin=Thickness(12,0,0,0), VerticalAlignment=VerticalAlignment.Center, Visibility=Visibility.Collapsed)
+        sp_f.Children.Add(self.chkCombinePerGroup)
         main_format_panel.Children.Add(sp_f)
         
         # PDF Advanced Options
@@ -327,13 +543,23 @@ class SuperSheetsUltimate(Window):
         self.spCombine = StackPanel(Visibility=Visibility.Collapsed)
         sp_c = StackPanel(Orientation=Orientation.Horizontal)
         sp_c.Children.Add(TextBlock(Text="Filename: ", Foreground=TEXT_MAIN, Width=65, FontWeight=FontWeights.Bold, VerticalAlignment=VerticalAlignment.Center))
-        self.txtCombineName = TextBox(Width=410, Height=28, VerticalContentAlignment=VerticalAlignment.Center)
-        sp_c.Children.Add(self.txtCombineName); self.spCombine.Children.Add(sp_c); sp_n_left.Children.Add(self.spCombine)
+        self.txtCombineName = TextBox(Width=290, Height=28, VerticalContentAlignment=VerticalAlignment.Center)
+        btn_up = Button(Content="▲ Up", Width=55, Height=28, Margin=Thickness(8,0,0,0), Background=hex_brush("#f1f5f9"), ToolTip="Move selected sheet up in combine order")
+        btn_up.Click += lambda s, e: self._move_selected_row(-1)
+        btn_dn = Button(Content="▼ Down", Width=60, Height=28, Margin=Thickness(4,0,0,0), Background=hex_brush("#f1f5f9"), ToolTip="Move selected sheet down in combine order")
+        btn_dn.Click += lambda s, e: self._move_selected_row(1)
+        sp_c.Children.Add(self.txtCombineName); sp_c.Children.Add(btn_up); sp_c.Children.Add(btn_dn)
+        self.spCombine.Children.Add(sp_c); sp_n_left.Children.Add(self.spCombine)
         
         sp_opt = StackPanel(Orientation=Orientation.Horizontal, Margin=Thickness(0,8,0,0))
-        self.chkAutoFolder = CheckBox(Content="Auto Create Folders", Foreground=TEXT_MAIN, IsChecked=True, Margin=Thickness(0,0,15,0), VerticalAlignment=VerticalAlignment.Center)
+        self.chkAutoFolder = CheckBox(Content="Auto Create Folders", Foreground=TEXT_MAIN, IsChecked=True, Margin=Thickness(0,0,8,0), VerticalAlignment=VerticalAlignment.Center)
+        self.cboFolderMode = ComboBox(Width=145, Height=24, Margin=Thickness(0,0,15,0), VerticalContentAlignment=VerticalAlignment.Center)
+        self.cboFolderMode.Items.Add("Format / Group")
+        self.cboFolderMode.Items.Add("Format / Group / Sub")
+        self.cboFolderMode.Items.Add("Group / Format")
+        self.cboFolderMode.SelectedIndex = 0
         self.chkExcel = CheckBox(Content="Excel Transmittal", Foreground=BTN_PRIMARY, FontWeight=FontWeights.Bold, VerticalAlignment=VerticalAlignment.Center)
-        sp_opt.Children.Add(self.chkAutoFolder); sp_opt.Children.Add(self.chkExcel); sp_n_left.Children.Add(sp_opt)
+        sp_opt.Children.Add(self.chkAutoFolder); sp_opt.Children.Add(self.cboFolderMode); sp_opt.Children.Add(self.chkExcel); sp_n_left.Children.Add(sp_opt)
 
         Grid.SetColumn(sp_n_left, 0); grid_n.Children.Add(sp_n_left)
         
@@ -349,15 +575,15 @@ class SuperSheetsUltimate(Window):
         Grid.SetRow(card2, 1); main_layout.Children.Add(card2)
 
         # -- Filter Bar --
-        sp_filter = StackPanel(Orientation=Orientation.Horizontal, Margin=Thickness(0,5,0,10))
+        sp_filter = WrapPanel(Orientation=Orientation.Horizontal, Margin=Thickness(0,5,0,10))
         
-        self.cboViewGroup = ComboBox(Width=130, Height=30, VerticalContentAlignment=VerticalAlignment.Center)
+        self.cboViewGroup = ComboBox(Width=130, Height=30, VerticalContentAlignment=VerticalAlignment.Center, Margin=Thickness(0,0,0,4))
         self.cboViewGroup.SelectionChanged += self._on_view_group_select
         sp_filter.Children.Add(self.cboViewGroup)
 
         # Sub Group Multi-Select Dropdown Button
         self._sub_checkboxes = []
-        self.btnSubGroup = Button(Content="- All Subs - ▾", Width=135, Height=30, Margin=Thickness(8,0,0,0),
+        self.btnSubGroup = Button(Content="- All Subs - ▾", Width=135, Height=30, Margin=Thickness(8,0,0,4),
                                   Background=hex_brush("#ffffff"), BorderBrush=BORDER_LINE, BorderThickness=Thickness(1),
                                   VerticalContentAlignment=VerticalAlignment.Center, HorizontalContentAlignment=HorizontalAlignment.Left,
                                   Padding=Thickness(8,0,8,0), Foreground=TEXT_MAIN)
@@ -397,34 +623,49 @@ class SuperSheetsUltimate(Window):
         self.popSub.Child = pop_border
         sp_filter.Children.Add(self.popSub)
         
-        self.txtSearch = TextBox(Width=150, Height=30, Margin=Thickness(8,0,0,0), VerticalContentAlignment=VerticalAlignment.Center, ToolTip="Search by number, name, group or sub-group")
+        self.txtSearch = TextBox(Width=145, Height=30, Margin=Thickness(8,0,0,4), VerticalContentAlignment=VerticalAlignment.Center, ToolTip="Search by number, name, group or sub-group")
         self.txtSearch.TextChanged += self._filter_grid
         sp_filter.Children.Add(self.txtSearch)
+
+        self.btnShowChecked = ToggleButton(Content="✓ Checked Only", Height=30, Margin=Thickness(8,0,0,4), Padding=Thickness(10,0,10,0),
+                                           Background=hex_brush("#f1f5f9"), Foreground=TEXT_MAIN, BorderBrush=BORDER_LINE, BorderThickness=Thickness(1),
+                                           ToolTip="Show only checked sheets")
+        self.btnShowChecked.Checked += self._on_show_checked_toggle
+        self.btnShowChecked.Unchecked += self._on_show_checked_toggle
+        sp_filter.Children.Add(self.btnShowChecked)
         
-        btn_all = Button(Content="Check All", Height=30, Margin=Thickness(20,0,0,0), Background=hex_brush("#f1f5f9"), Padding=Thickness(10,0,10,0)); btn_all.Click += lambda s,e: self._set_all(True)
-        btn_none = Button(Content="Uncheck All", Height=30, Margin=Thickness(5,0,0,0), Background=hex_brush("#f1f5f9"), Padding=Thickness(10,0,10,0)); btn_none.Click += lambda s,e: self._set_all(False)
+        btn_all = Button(Content="Check All", Height=30, Margin=Thickness(12,0,0,4), Background=hex_brush("#f1f5f9"), Padding=Thickness(10,0,10,0)); btn_all.Click += lambda s,e: self._set_all(True)
+        btn_none = Button(Content="Uncheck All", Height=30, Margin=Thickness(5,0,0,4), Background=hex_brush("#f1f5f9"), Padding=Thickness(10,0,10,0)); btn_none.Click += lambda s,e: self._set_all(False)
         
-        btn_chk_hi = Button(Content="Check Selected", Height=30, Margin=Thickness(20,0,0,0), Background=ACCENT, Foreground=TEXT_INVERT, BorderThickness=Thickness(0), Padding=Thickness(10,0,10,0)); btn_chk_hi.Click += self._on_check_high
-        btn_un_hi = Button(Content="Uncheck Selected", Height=30, Margin=Thickness(5,0,0,0), Background=hex_brush("#e2e8f0"), Foreground=TEXT_MAIN, BorderThickness=Thickness(0), Padding=Thickness(10,0,10,0)); btn_un_hi.Click += self._on_uncheck_high
+        btn_chk_hi = Button(Content="Check Selected", Height=30, Margin=Thickness(12,0,0,4), Background=ACCENT, Foreground=TEXT_INVERT, BorderThickness=Thickness(0), Padding=Thickness(10,0,10,0)); btn_chk_hi.Click += self._on_check_high
+        btn_un_hi = Button(Content="Uncheck Selected", Height=30, Margin=Thickness(5,0,0,4), Background=hex_brush("#e2e8f0"), Foreground=TEXT_MAIN, BorderThickness=Thickness(0), Padding=Thickness(10,0,10,0)); btn_un_hi.Click += self._on_uncheck_high
         
         sp_filter.Children.Add(btn_all); sp_filter.Children.Add(btn_none); sp_filter.Children.Add(btn_chk_hi); sp_filter.Children.Add(btn_un_hi)
         
         # Checked Counter Badge
         border_count = Border(Background=hex_brush("#eff6ff"), BorderBrush=ACCENT, BorderThickness=Thickness(1),
-                              CornerRadius=CornerRadius(4), Padding=Thickness(10, 4, 10, 4), Margin=Thickness(15, 0, 0, 0),
+                              CornerRadius=CornerRadius(4), Padding=Thickness(10, 4, 10, 4), Margin=Thickness(12, 0, 0, 4),
                               VerticalAlignment=VerticalAlignment.Center)
         self.lblCheckedCount = TextBlock(Text="✓ Checked: 0 / 0", FontWeight=FontWeights.Bold, Foreground=ACCENT, FontSize=12, VerticalAlignment=VerticalAlignment.Center)
         border_count.Child = self.lblCheckedCount
         sp_filter.Children.Add(border_count)
+
+        # Duplicate Filename Warning Badge
+        self.borderDupWarn = Border(Background=ROW_DUP_BG, BorderBrush=DUP_TEXT_FG, BorderThickness=Thickness(1),
+                                    CornerRadius=CornerRadius(4), Padding=Thickness(10, 4, 10, 4), Margin=Thickness(8, 0, 0, 4),
+                                    VerticalAlignment=VerticalAlignment.Center, Visibility=Visibility.Collapsed)
+        self.lblDupWarn = TextBlock(Text="⚠ Duplicate: 0", FontWeight=FontWeights.Bold, Foreground=DUP_TEXT_FG, FontSize=12, VerticalAlignment=VerticalAlignment.Center)
+        self.borderDupWarn.Child = self.lblDupWarn
+        sp_filter.Children.Add(self.borderDupWarn)
         
         # -- Custom Filters --
-        self.wp_filters = WrapPanel(VerticalAlignment=VerticalAlignment.Center, Margin=Thickness(10,0,0,0))
+        self.wp_filters = WrapPanel(VerticalAlignment=VerticalAlignment.Center, Margin=Thickness(10,0,0,4))
         self._filter_checkboxes = []
         
-        lbl_add_filter = TextBlock(Text="Add Filter: ", Foreground=TEXT_MUTED, VerticalAlignment=VerticalAlignment.Center, Margin=Thickness(15,0,0,0))
-        self.txtAddFilter = TextBox(Width=80, Height=30, VerticalContentAlignment=VerticalAlignment.Center)
+        lbl_add_filter = TextBlock(Text="Add Filter: ", Foreground=TEXT_MUTED, VerticalAlignment=VerticalAlignment.Center, Margin=Thickness(12,0,0,4))
+        self.txtAddFilter = TextBox(Width=80, Height=30, VerticalContentAlignment=VerticalAlignment.Center, Margin=Thickness(0,0,0,4))
         self.txtAddFilter.PreviewKeyDown += self._on_add_filter_keydown
-        btn_add_filter = Button(Content="+", Height=30, Width=30, Background=ACCENT, Foreground=TEXT_INVERT, BorderThickness=Thickness(0), Margin=Thickness(2,0,0,0))
+        btn_add_filter = Button(Content="+", Height=30, Width=30, Background=ACCENT, Foreground=TEXT_INVERT, BorderThickness=Thickness(0), Margin=Thickness(2,0,0,4))
         btn_add_filter.Click += self._on_add_filter_click
         
         sp_filter.Children.Add(lbl_add_filter)
@@ -435,10 +676,11 @@ class SuperSheetsUltimate(Window):
         Grid.SetRow(sp_filter, 2); main_layout.Children.Add(sp_filter)
 
         # -- DataGrid --
-        self.dg = DataGrid(AutoGenerateColumns=False, CanUserAddRows=False, RowHeight=28, 
+        self.dg = DataGrid(AutoGenerateColumns=False, CanUserAddRows=False, RowHeight=30, 
                            GridLinesVisibility=0, SelectionMode=DataGridSelectionMode.Extended,
-                           Background=BG_APP, RowBackground=BG_CARD, AlternatingRowBackground=hex_brush("#f8fafc"),
+                           Background=BG_APP, RowBackground=BG_CARD, AlternatingRowBackground=ROW_ALT_BG,
                            BorderBrush=BORDER_LINE, Foreground=TEXT_MAIN)
+        self.dg.LoadingRow += self._on_dg_loading_row
         
         # --- Template Column สำหรับ Sync Checkbox + Spacebar ---
         chk_factory = FrameworkElementFactory(CheckBox)
@@ -458,14 +700,27 @@ class SuperSheetsUltimate(Window):
         
         self.dg.PreviewKeyDown += self._on_dg_keydown # รองรับการกดสเปซบาร์
         
-        self.dg.Columns.Add(DataGridTextColumn(Header="Group", Binding=Binding("ViewGroup"), Width=DataGridLength(90), IsReadOnly=True))
-        self.dg.Columns.Add(DataGridTextColumn(Header="Sub", Binding=Binding("SubGroup"), Width=DataGridLength(90), IsReadOnly=True))
-        self.dg.Columns.Add(DataGridTextColumn(Header="Number", Binding=Binding("Number"), Width=DataGridLength(180), IsReadOnly=True))
+        self.dg.Columns.Add(self._make_badge_column("Group", "ViewGroup", "GroupBg", "GroupFg", 100))
+        self.dg.Columns.Add(self._make_badge_column("Sub", "SubGroup", "SubBg", "SubFg", 110))
+        self.dg.Columns.Add(DataGridTextColumn(Header="Number", Binding=Binding("Number"), Width=DataGridLength(170), IsReadOnly=True))
         self.dg.Columns.Add(DataGridTextColumn(Header="Sheet Name", Binding=Binding("Name"), Width=DataGridLength(1, DataGridLengthUnitType.Star), IsReadOnly=True))
-        self.dg.Columns.Add(DataGridTextColumn(Header="Revision", Binding=Binding("Revision"), Width=DataGridLength(80), IsReadOnly=True))
-        
-        preview_col = DataGridTextColumn(Header="Preview Filename", Binding=Binding("PreviewName"), IsReadOnly=True, Width=DataGridLength(350))
-        self.dg.Columns.Add(preview_col)
+        self.dg.Columns.Add(self._make_badge_column("Rev", "Revision", "RevBg", "RevFg", 70))
+
+        # Preview Filename column with Duplicate color & tooltip
+        pv_factory = FrameworkElementFactory(TextBlock)
+        pv_factory.SetBinding(TextBlock.TextProperty, Binding("PreviewName"))
+        pv_factory.SetBinding(TextBlock.ForegroundProperty, Binding("PreviewFg"))
+        pv_factory.SetBinding(FrameworkElement.ToolTipProperty, Binding("DupTooltip"))
+        pv_factory.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center)
+        pv_factory.SetValue(FrameworkElement.MarginProperty, Thickness(6, 0, 6, 0))
+        dt_pv = DataTemplate()
+        dt_pv.VisualTree = pv_factory
+        col_pv = DataGridTemplateColumn()
+        col_pv.Header = "Preview Filename"
+        col_pv.CellTemplate = dt_pv
+        col_pv.Width = DataGridLength(340)
+        col_pv.SortMemberPath = "PreviewName"
+        self.dg.Columns.Add(col_pv)
         
         Grid.SetRow(self.dg, 3); main_layout.Children.Add(self.dg)
 
@@ -479,12 +734,66 @@ class SuperSheetsUltimate(Window):
     def _initial_load(self, s, e):
         self._refresh_data()
         self._load_view_groups()
+        self._load_dwg_setups()
         self._load_profiles_from_disk()
         self._load_project_params_list()
         self._load_all_params()
         self._load_last_settings() 
         self._update_all_previews()
         self._update_checked_count()
+
+    def _on_dg_loading_row(self, sender, e):
+        try:
+            item = e.Row.Item
+            if getattr(item, 'IsDuplicate', False):
+                e.Row.Background = ROW_DUP_BG
+            elif getattr(item, 'Include', False):
+                e.Row.Background = ROW_CHECKED_BG
+            else:
+                e.Row.Background = BG_CARD if (e.Row.GetIndex() % 2 == 0) else ROW_ALT_BG
+        except:
+            pass
+
+    def _load_dwg_setups(self):
+        if not hasattr(self, 'cboDwgSetup'): return
+        self._ignore_events = True
+        self.cboDwgSetup.Items.Clear()
+        self.cboDwgSetup.Items.Add("- Default -")
+        try:
+            setups = DB.FilteredElementCollector(doc).OfClass(DB.ExportDWGSettings).ToElements()
+            names = sorted([s.Name for s in setups if s.Name])
+            for n in names:
+                self.cboDwgSetup.Items.Add(n)
+        except:
+            pass
+        self.cboDwgSetup.SelectedIndex = 0
+        self._ignore_events = False
+
+    def _on_show_checked_toggle(self, s, e):
+        if hasattr(self, 'btnShowChecked'):
+            if self.btnShowChecked.IsChecked:
+                self.btnShowChecked.Background = ACCENT
+                self.btnShowChecked.Foreground = TEXT_INVERT
+            else:
+                self.btnShowChecked.Background = hex_brush("#f1f5f9")
+                self.btnShowChecked.Foreground = TEXT_MAIN
+        self._filter_grid(None, None)
+
+    def _move_selected_row(self, delta):
+        try:
+            if not self.dg.SelectedItem:
+                return
+            item = self.dg.SelectedItem
+            idx = self._all_items.index(item)
+            new_idx = idx + delta
+            if new_idx < 0 or new_idx >= len(self._all_items):
+                return
+            self._all_items[idx], self._all_items[new_idx] = self._all_items[new_idx], self._all_items[idx]
+            self._filter_grid(None, None)
+            self.dg.SelectedItem = item
+            self.dg.ScrollIntoView(item)
+        except:
+            pass
         
     def _on_check_click(self, sender, e):
         try:
@@ -500,6 +809,7 @@ class SuperSheetsUltimate(Window):
             else:
                 if item:
                     item.Include = bool(sender.IsChecked)
+                self.dg.Items.Refresh()
             self._update_checked_count()
         except: pass
 
@@ -568,6 +878,9 @@ class SuperSheetsUltimate(Window):
 
             if hasattr(self, 'btnRun'):
                 self.btnRun.Content = "START MULTI-EXPORT ({} SHEETS SELECTED)".format(checked_items)
+
+            dup_count = sum(1 for i in self._all_items if getattr(i, 'IsDuplicate', False))
+            self._update_mole_speech(checked_items, dup_count)
         except:
             pass
 
@@ -576,10 +889,14 @@ class SuperSheetsUltimate(Window):
         if not n: return
         self._profiles[n] = {
             'prefix': self.txtPrefix.Text, 'suffix': self.txtSuffix.Text, 'pattern': self.txtPattern.Text, 
-            'path': self.txtPath.Text, 'color': self.cboColor.SelectedIndex, 
+            'path': self.txtPath.Text, 'color': self.cboColor.SelectedIndex,
+            'zoom': self.cboZoom.SelectedIndex,
+            'dwg_setup': str(self.cboDwgSetup.SelectedItem) if self.cboDwgSetup.SelectedItem else '- Default -',
             'pdf': self.chkPDF.IsChecked, 'dwg': self.chkDWG.IsChecked, 'ifc': self.chkIFC.IsChecked, 'nwc': self.chkNWC.IsChecked,
             'combine': self.chkCombine.IsChecked, 'combine_name': self.txtCombineName.Text,
+            'combine_per_group': self.chkCombinePerGroup.IsChecked,
             'excel': self.chkExcel.IsChecked, 'auto_folder': self.chkAutoFolder.IsChecked,
+            'folder_mode': self.cboFolderMode.SelectedIndex,
             'view_links': self.chkViewLinks.IsChecked,
             'hide_ref_worksets': self.chkHideRefWorksets.IsChecked,
             'hide_unref_view_tags': self.chkHideUnrefViewTags.IsChecked,
@@ -732,7 +1049,7 @@ class SuperSheetsUltimate(Window):
         dialog = SaveFileDialog()
         dialog.Title = "Export Profiles"
         dialog.Filter = "JSON Files (*.json)|*.json|XML Files (*.xml)|*.xml"
-        dialog.FileName = "p13_profiles_backup"
+        dialog.FileName = "pymole_profiles_backup"
         if dialog.ShowDialog() == DialogResult.OK:
             dest = dialog.FileName
             ext = os.path.splitext(dest)[1].lower()
@@ -770,6 +1087,14 @@ class SuperSheetsUltimate(Window):
             except Exception as ex:
                 forms.alert("Import Error:\n" + str(ex))
 
+    def _select_combo_by_text(self, cbo, text_val):
+        if not cbo or not text_val:
+            return
+        for idx, item in enumerate(cbo.Items):
+            if str(item) == str(text_val):
+                cbo.SelectedIndex = idx
+                return
+
     def _on_profile_select(self, s, e):
         if self._ignore_events: return
         n = self.cboProfile.SelectedItem
@@ -782,14 +1107,18 @@ class SuperSheetsUltimate(Window):
             self.txtPattern.Text = p.get('pattern', '')
             self.txtPath.Text = p.get('path', '')
             self.cboColor.SelectedIndex = p.get('color', 0)
+            self.cboZoom.SelectedIndex = p.get('zoom', 0)
+            self._select_combo_by_text(self.cboDwgSetup, p.get('dwg_setup', '- Default -'))
             self.chkPDF.IsChecked = p.get('pdf', True)
             self.chkDWG.IsChecked = p.get('dwg', False)
             self.chkIFC.IsChecked = p.get('ifc', False)
             self.chkNWC.IsChecked = p.get('nwc', False)
             self.chkCombine.IsChecked = p.get('combine', False)
             self.txtCombineName.Text = p.get('combine_name', 'Combined_Set')
+            self.chkCombinePerGroup.IsChecked = p.get('combine_per_group', False)
             self.chkExcel.IsChecked = p.get('excel', False)
             self.chkAutoFolder.IsChecked = p.get('auto_folder', True)
+            self.cboFolderMode.SelectedIndex = p.get('folder_mode', 0)
             
             self.chkViewLinks.IsChecked = p.get('view_links', False)
             self.chkHideRefWorksets.IsChecked = p.get('hide_ref_worksets', False)
@@ -811,14 +1140,18 @@ class SuperSheetsUltimate(Window):
                 'prefix': self.txtPrefix.Text,
                 'suffix': self.txtSuffix.Text,
                 'color': self.cboColor.SelectedIndex,
+                'zoom': self.cboZoom.SelectedIndex,
+                'dwg_setup': str(self.cboDwgSetup.SelectedItem) if self.cboDwgSetup.SelectedItem else '- Default -',
                 'pdf': self.chkPDF.IsChecked,
                 'dwg': self.chkDWG.IsChecked,
                 'ifc': self.chkIFC.IsChecked,
                 'nwc': self.chkNWC.IsChecked,
                 'combine': self.chkCombine.IsChecked,
                 'combine_name': self.txtCombineName.Text,
+                'combine_per_group': self.chkCombinePerGroup.IsChecked,
                 'excel': self.chkExcel.IsChecked,
                 'auto_folder': self.chkAutoFolder.IsChecked,
+                'folder_mode': self.cboFolderMode.SelectedIndex,
                 'view_links': self.chkViewLinks.IsChecked,
                 'hide_ref_worksets': self.chkHideRefWorksets.IsChecked,
                 'hide_unref_view_tags': self.chkHideUnrefViewTags.IsChecked,
@@ -833,9 +1166,10 @@ class SuperSheetsUltimate(Window):
         except: pass
 
     def _load_last_settings(self):
-        if os.path.exists(LAST_SETTING_FILE):
+        src_file = LAST_SETTING_FILE if os.path.exists(LAST_SETTING_FILE) else LEGACY_LAST_SETTING_FILE
+        if os.path.exists(src_file):
             try:
-                with open(LAST_SETTING_FILE, 'r') as f: d = json.load(f)
+                with open(src_file, 'r') as f: d = json.load(f)
                 
                 self._ignore_events = True
                 
@@ -844,14 +1178,18 @@ class SuperSheetsUltimate(Window):
                 self.txtPrefix.Text = d.get('prefix', '')
                 self.txtSuffix.Text = d.get('suffix', '')
                 self.cboColor.SelectedIndex = d.get('color', 0)
+                self.cboZoom.SelectedIndex = d.get('zoom', 0)
+                self._select_combo_by_text(self.cboDwgSetup, d.get('dwg_setup', '- Default -'))
                 self.chkPDF.IsChecked = d.get('pdf', True)
                 self.chkDWG.IsChecked = d.get('dwg', False)
                 self.chkIFC.IsChecked = d.get('ifc', False)
                 self.chkNWC.IsChecked = d.get('nwc', False)
                 self.chkCombine.IsChecked = d.get('combine', False)
                 self.txtCombineName.Text = d.get('combine_name', 'Combined_Set')
+                self.chkCombinePerGroup.IsChecked = d.get('combine_per_group', False)
                 self.chkExcel.IsChecked = d.get('excel', False)
                 self.chkAutoFolder.IsChecked = d.get('auto_folder', True)
+                self.cboFolderMode.SelectedIndex = d.get('folder_mode', 0)
                 
                 self.chkViewLinks.IsChecked = d.get('view_links', False)
                 self.chkHideRefWorksets.IsChecked = d.get('hide_ref_worksets', False)
@@ -923,8 +1261,9 @@ class SuperSheetsUltimate(Window):
         self._filter_grid(None, None)
 
     def _load_profiles_from_disk(self):
-        if os.path.exists(CONFIG_FILE):
-            with open(CONFIG_FILE, 'r') as f: self._profiles = json.load(f)
+        src_cfg = CONFIG_FILE if os.path.exists(CONFIG_FILE) else LEGACY_CONFIG_FILE
+        if os.path.exists(src_cfg):
+            with open(src_cfg, 'r') as f: self._profiles = json.load(f)
             self.cboProfile.Items.Clear()
             for k in sorted(self._profiles.keys()): self.cboProfile.Items.Add(k)
 
@@ -934,6 +1273,7 @@ class SuperSheetsUltimate(Window):
     def _update_all_previews(self):
         if self._ignore_events: return
         pat = self.txtPattern.Text; pre = self.txtPrefix.Text; suf = self.txtSuffix.Text
+        seen_counts = {}
         for item in self._all_items:
             fn = pre + pat + suf
             fn = fn.replace("{SheetNumber}", item.Number).replace("{SheetName}", item.Name).replace("{Current Revision}", item.Revision)
@@ -943,6 +1283,28 @@ class SuperSheetsUltimate(Window):
                     val = item.get_param_val(p_name)
                     fn = fn.replace("{" + p_name + "}", val)
             item.PreviewName = self._sanitize(fn)
+            key = (item.ViewGroup, item.PreviewName.lower())
+            seen_counts[key] = seen_counts.get(key, 0) + 1
+
+        dup_count = 0
+        for item in self._all_items:
+            key = (item.ViewGroup, item.PreviewName.lower())
+            is_dup = seen_counts.get(key, 0) > 1 and bool(item.PreviewName)
+            item.IsDuplicate = is_dup
+            item.PreviewFg = DUP_TEXT_FG if is_dup else TEXT_MAIN
+            item.DupTooltip = "Duplicate filename in the same Group! Add {SheetNumber} to avoid overwrite." if is_dup else None
+            if is_dup:
+                dup_count += 1
+
+        if hasattr(self, 'borderDupWarn') and hasattr(self, 'lblDupWarn'):
+            if dup_count > 0:
+                self.lblDupWarn.Text = "⚠ Duplicate: {}".format(dup_count)
+                self.borderDupWarn.Visibility = Visibility.Visible
+            else:
+                self.borderDupWarn.Visibility = Visibility.Collapsed
+
+        checked_items = sum(1 for i in self._all_items if i.Include)
+        self._update_mole_speech(checked_items, dup_count)
         self.dg.Items.Refresh()
 
     def _on_check_high(self, s, e):
@@ -956,8 +1318,11 @@ class SuperSheetsUltimate(Window):
         self._update_checked_count()
 
     def _toggle_ui(self, s, e):
-        self.spCombine.Visibility = Visibility.Visible if self.chkCombine.IsChecked else Visibility.Collapsed
-        self.spSingle.Visibility = Visibility.Collapsed if self.chkCombine.IsChecked else Visibility.Visible
+        is_comb = bool(self.chkCombine.IsChecked)
+        self.spCombine.Visibility = Visibility.Visible if is_comb else Visibility.Collapsed
+        self.spSingle.Visibility = Visibility.Collapsed if is_comb else Visibility.Visible
+        if hasattr(self, 'chkCombinePerGroup'):
+            self.chkCombinePerGroup.Visibility = Visibility.Visible if is_comb else Visibility.Collapsed
 
     def _on_text_change(self, s, e): self._update_all_previews()
 
@@ -990,8 +1355,12 @@ class SuperSheetsUltimate(Window):
             if len(selected_subs) == len(self._sub_checkboxes):
                 selected_subs = []
         
+        show_checked_only = hasattr(self, 'btnShowChecked') and bool(self.btnShowChecked.IsChecked)
+        
         filtered = []
         for i in self._all_items:
+            if show_checked_only and not i.Include:
+                continue
             if sel_group and i.ViewGroup != sel_group:
                 continue
             if selected_subs and i.SubGroup not in selected_subs:
@@ -1068,8 +1437,8 @@ class SuperSheetsUltimate(Window):
 
     def _load_all_params(self):
         p_names = set(["SheetCollection", "ViewGroup", "SubGroup"])
-        if self._all_items:
-            for p in self._all_items[0].item_obj.Parameters:
+        for item in self._all_items:
+            for p in item.item_obj.Parameters:
                 if p.Definition: p_names.add(p.Definition.Name)
         for p in doc.ProjectInformation.Parameters:
             if p.Definition: p_names.add(p.Definition.Name)
@@ -1093,15 +1462,49 @@ class SuperSheetsUltimate(Window):
             
         return base_name
 
+    def _csv_escape(self, val):
+        s = u"{}".format(val if val is not None else "")
+        if any(ch in s for ch in [',', '"', '\n', '\r']):
+            s = u'"{}"'.format(s.replace(u'"', u'""'))
+        return s
+
     def _create_excel(self, items, folder):
         try:
-            csv_p = os.path.join(folder, "Transmittal_{}.csv".format(datetime.datetime.now().strftime("%Y%m%d")))
-            with open(csv_p, 'w') as f:
-                f.write("Group,Sub,Number,Name,Revision,Date\n")
-                for i in items: f.write("{},{},{},{},{},{}\n".format(i.ViewGroup, i.SubGroup, i.Number, i.Name, i.Revision, datetime.datetime.now().date()))
-        except: pass
+            csv_p = os.path.join(folder, "Transmittal_{}.csv".format(datetime.datetime.now().strftime("%Y%m%d_%H%M")))
+            today_str = str(datetime.datetime.now().date())
+            lines = [u"Group,Sub,Sheet Number,Sheet Name,Revision,Preview Filename,Export Date"]
+            for i in items:
+                row = [
+                    self._csv_escape(i.ViewGroup),
+                    self._csv_escape(i.SubGroup),
+                    self._csv_escape(i.Number),
+                    self._csv_escape(i.Name),
+                    self._csv_escape(i.Revision),
+                    self._csv_escape(i.PreviewName),
+                    self._csv_escape(today_str)
+                ]
+                lines.append(u",".join(row))
+            with codecs.open(csv_p, 'w', encoding='utf-8-sig') as f:
+                f.write(u"\r\n".join(lines))
+            return csv_p
+        except Exception:
+            return None
 
     def _apply_pdf_options(self, opt):
+        color_idx = self.cboColor.SelectedIndex
+        if color_idx == 1:
+            opt.ColorDepth = DB.ColorDepthType.BlackLine
+        elif color_idx == 2:
+            opt.ColorDepth = DB.ColorDepthType.GrayScale
+        else:
+            opt.ColorDepth = DB.ColorDepthType.Color
+
+        if hasattr(self, 'cboZoom') and self.cboZoom.SelectedIndex == 1:
+            opt.ZoomType = DB.ZoomType.FitToPage
+        else:
+            opt.ZoomType = DB.ZoomType.Zoom
+            opt.ZoomPercentage = 100
+
         try:
             if self.chkViewLinks.IsChecked: opt.ViewLinksInBlue = True
         except: pass
@@ -1123,6 +1526,35 @@ class SuperSheetsUltimate(Window):
         try:
             if self.chkRegionEdgesMask.IsChecked: opt.RegionEdgesMaskCoincidentLines = True
         except: pass
+
+    def _build_dwg_options(self):
+        opt_dwg = None
+        setup_name = str(self.cboDwgSetup.SelectedItem) if (hasattr(self, 'cboDwgSetup') and self.cboDwgSetup.SelectedItem) else "- Default -"
+        if setup_name and setup_name != "- Default -":
+            try:
+                opt_dwg = DB.DWGExportOptions.GetPredefinedOptions(doc, setup_name)
+            except:
+                opt_dwg = None
+        if not opt_dwg:
+            opt_dwg = DB.DWGExportOptions()
+        opt_dwg.MergedViews = True
+        return opt_dwg
+
+    def _resolve_target_dir(self, base_folder, fmt_name, group_name, sub_name):
+        if not self.chkAutoFolder.IsChecked:
+            return base_folder
+        vg_safe = self._sanitize(group_name) or "Ungrouped"
+        sg_safe = self._sanitize(sub_name)
+        mode = self.cboFolderMode.SelectedIndex if hasattr(self, 'cboFolderMode') else 0
+        if mode == 1:
+            target = os.path.join(base_folder, fmt_name, vg_safe, sg_safe) if sg_safe else os.path.join(base_folder, fmt_name, vg_safe)
+        elif mode == 2:
+            target = os.path.join(base_folder, vg_safe, fmt_name)
+        else:
+            target = os.path.join(base_folder, fmt_name, vg_safe)
+        if not os.path.exists(target):
+            os.makedirs(target)
+        return target
 
     def _clear_revit_selection_for_export(self):
         try:
@@ -1160,6 +1592,10 @@ class SuperSheetsUltimate(Window):
             self._toast("Please select at least one sheet.")
             return
 
+        if not (self.chkPDF.IsChecked or self.chkDWG.IsChecked):
+            self._toast("Please select at least one export format (PDF or DWG).")
+            return
+
         if not self.txtPath.Text:
             p = forms.pick_folder(title="Please select export destination folder")
             if p:
@@ -1173,148 +1609,129 @@ class SuperSheetsUltimate(Window):
         if not os.path.exists(folder):
             forms.alert("ไม่พบตำแหน่งโฟลเดอร์ปลายทาง หรือไดร์ฟอาจไม่พร้อมใช้งาน:\n{}".format(folder), title="Path Not Found")
             return
-        
-        pdf_path = os.path.join(folder, "PDF") if self.chkAutoFolder.IsChecked else folder
-        dwg_path = os.path.join(folder, "DWG") if self.chkAutoFolder.IsChecked else folder
-        
-        if self.chkAutoFolder.IsChecked:
-            try:
-                for d in [pdf_path, dwg_path]: 
-                    if not os.path.exists(d): os.makedirs(d)
-            except Exception as ex:
-                forms.alert("ไม่สามารถสร้างโฟลเดอร์ย่อยในตำแหน่งที่เลือกได้ กรุณาตรวจสอบสิทธิ์การเข้าถึง:\n" + str(ex), title="Folder Error")
-                return
 
         uiapp = HOST_APP.uiapp
         self._clear_revit_selection_for_export()
         try: uiapp.DialogBoxShowing += self._safe_dialog_handler
         except: pass
 
+        pdf_ok = 0
+        dwg_ok = 0
+        errors = []
+        excel_path = None
+
         try:
-            total = len(selected) * (int(self.chkPDF.IsChecked) + int(self.chkDWG.IsChecked) + int(self.chkIFC.IsChecked) + int(self.chkNWC.IsChecked))
-            if self.chkCombine.IsChecked: total += 1
+            do_combine = bool(self.chkCombine.IsChecked and self.chkPDF.IsChecked)
+            combine_per_group = bool(do_combine and hasattr(self, 'chkCombinePerGroup') and self.chkCombinePerGroup.IsChecked)
 
-            with forms.ProgressBar(title="Working...", total=total) as pb:
+            combine_groups = {}
+            if do_combine:
+                if combine_per_group:
+                    for item in selected:
+                        combine_groups.setdefault(item.ViewGroup, []).append(item)
+                else:
+                    combine_groups["ALL"] = selected
+
+            total = 0
+            if self.chkPDF.IsChecked:
+                total += len(combine_groups) if do_combine else len(selected)
+            if self.chkDWG.IsChecked:
+                total += len(selected)
+            if total == 0:
+                total = 1
+
+            with forms.ProgressBar(title="PyMole SuperSheet Exporting...", total=total) as pb:
                 c = 0
-                if self.chkCombine.IsChecked and self.chkPDF.IsChecked:
-                    try:
-                        raw_c_name = self.txtCombineName.Text
-                        
-                        if not raw_c_name.strip():
-                            raw_c_name = "Combined_Set"
+                if do_combine:
+                    for grp_key, grp_items in combine_groups.items():
+                        try:
+                            raw_c_name = self.txtCombineName.Text
+                            if not raw_c_name.strip():
+                                raw_c_name = "Combined_Set"
 
-                        if "{" in raw_c_name and selected:
-                            for p_name in [x.strip("{}") for x in re.findall(r'\{.*?\}', raw_c_name)]:
-                                val = selected[0].get_param_val(p_name)
-                                raw_c_name = raw_c_name.replace("{" + p_name + "}", val)
-                        
-                        final_c_name = self._sanitize(raw_c_name)
-                        
-                        if not final_c_name.strip():
-                            final_c_name = "Combined_Set"
+                            if "{" in raw_c_name and grp_items:
+                                for p_name in [x.strip("{}") for x in re.findall(r'\{.*?\}', raw_c_name)]:
+                                    val = grp_items[0].get_param_val(p_name)
+                                    raw_c_name = raw_c_name.replace("{" + p_name + "}", val)
 
-                        final_c_name = self._get_safe_filename(pdf_path, final_c_name, ".pdf")
-                        
-                        opt = DB.PDFExportOptions()
-                        opt.Combine = True
-                        opt.FileName = final_c_name
-                        opt.ColorDepth = DB.ColorDepthType.BlackLine if self.cboColor.SelectedIndex == 1 else DB.ColorDepthType.Color
-                        
-                        opt.ZoomType = DB.ZoomType.Zoom
-                        opt.ZoomPercentage = 100
-                        
-                        self._apply_pdf_options(opt)
-                        doc.Export(pdf_path, List[DB.ElementId]([i.Id for i in selected]), opt)
-                    except Exception as ex: 
-                        print("Combine Error: " + str(ex))
-                    c += 1
-                    pb.update_progress(c, total)
+                            final_c_name = self._sanitize(raw_c_name) or "Combined_Set"
+                            if combine_per_group and "{ViewGroup}" not in raw_c_name and "{SheetCollection}" not in raw_c_name:
+                                final_c_name = "{}_{}".format(self._sanitize(grp_key), final_c_name)
+
+                            if self.chkAutoFolder.IsChecked:
+                                out_pdf_dir = os.path.join(folder, "PDF", self._sanitize(grp_key)) if combine_per_group else os.path.join(folder, "PDF")
+                                if not os.path.exists(out_pdf_dir):
+                                    os.makedirs(out_pdf_dir)
+                            else:
+                                out_pdf_dir = folder
+
+                            final_c_name = self._get_safe_filename(out_pdf_dir, final_c_name, ".pdf")
+                            opt = DB.PDFExportOptions()
+                            opt.Combine = True
+                            opt.FileName = final_c_name
+                            self._apply_pdf_options(opt)
+                            doc.Export(out_pdf_dir, List[DB.ElementId]([i.Id for i in grp_items]), opt)
+                            pdf_ok += len(grp_items)
+                        except Exception as ex:
+                            errors.append("Combine PDF ({}): {}".format(grp_key, ex))
+                        c += 1
+                        pb.update_progress(c, total)
 
                 for item in selected:
                     fn = self._sanitize(item.PreviewName)
-                    
                     if not fn.strip():
                         fn = "Sheet_" + (item.Number if item.Number else str(item.Id))
-                        
-                    # Separate exports into project subfolders if AutoFolder is checked
-                    vg_safe = self._sanitize(item.ViewGroup)
-                    item_pdf_path = os.path.join(pdf_path, vg_safe) if self.chkAutoFolder.IsChecked else pdf_path
-                    item_dwg_path = os.path.join(dwg_path, vg_safe) if self.chkAutoFolder.IsChecked else dwg_path
-                    item_ifc_path = os.path.join(folder, "IFC", vg_safe) if self.chkAutoFolder.IsChecked else folder
-                    item_nwc_path = os.path.join(folder, "NWC", vg_safe) if self.chkAutoFolder.IsChecked else folder
-                    
-                    if self.chkAutoFolder.IsChecked:
-                        for d_path in [item_pdf_path, item_dwg_path, item_ifc_path, item_nwc_path]:
-                            if not os.path.exists(d_path):
-                                try: os.makedirs(d_path)
-                                except: pass
 
-                    if self.chkPDF.IsChecked and not self.chkCombine.IsChecked:
+                    if self.chkPDF.IsChecked and not do_combine:
                         try:
+                            item_pdf_path = self._resolve_target_dir(folder, "PDF", item.ViewGroup, item.SubGroup)
                             safe_pdf_fn = self._get_safe_filename(item_pdf_path, fn, ".pdf")
-                            
                             opt = DB.PDFExportOptions()
                             opt.FileName = safe_pdf_fn
-                            opt.ColorDepth = DB.ColorDepthType.BlackLine if self.cboColor.SelectedIndex == 1 else DB.ColorDepthType.Color
-                            
-                            opt.ZoomType = DB.ZoomType.Zoom
-                            opt.ZoomPercentage = 100
-                            
                             self._apply_pdf_options(opt)
                             doc.Export(item_pdf_path, List[DB.ElementId]([item.Id]), opt)
+                            pdf_ok += 1
                         except Exception as ex:
-                            print("PDF Error {}: {}".format(fn, ex))
+                            errors.append("PDF [{}]: {}".format(item.Number or fn, ex))
                         c += 1
                         pb.update_progress(c, total)
                     
                     if self.chkDWG.IsChecked:
                         try:
+                            item_dwg_path = self._resolve_target_dir(folder, "DWG", item.ViewGroup, item.SubGroup)
                             clean_fn = fn.replace(".dwg", "")
                             safe_dwg_fn = self._get_safe_filename(item_dwg_path, clean_fn, ".dwg")
-                            
-                            opt_dwg = DB.DWGExportOptions()
-                            opt_dwg.MergedViews = True 
+                            opt_dwg = self._build_dwg_options()
                             doc.Export(item_dwg_path, safe_dwg_fn, List[DB.ElementId]([item.Id]), opt_dwg)
+                            dwg_ok += 1
                         except Exception as ex: 
-                            print("DWG Error {}: {}".format(fn, ex))
-                        c += 1
-                        pb.update_progress(c, total)
-
-                    if self.chkIFC.IsChecked:
-                        t = DB.Transaction(doc, "Export IFC Temp")
-                        t.Start()
-                        try: 
-                            safe_ifc_fn = self._get_safe_filename(item_ifc_path, fn, ".ifc")
-                            doc.Export(item_ifc_path, safe_ifc_fn, DB.IFCExportOptions())
-                        except Exception as ex:
-                            print("IFC Error {}: {}".format(fn, ex))
-                        finally:
-                            t.RollBack() 
-                        c += 1
-                        pb.update_progress(c, total)
-                        
-                    if self.chkNWC.IsChecked:
-                        t = DB.Transaction(doc, "Export NWC Temp")
-                        t.Start()
-                        try: 
-                            safe_nwc_fn = self._get_safe_filename(item_nwc_path, fn, ".nwc")
-                            doc.Export(item_nwc_path, safe_nwc_fn, DB.NavisworksExportOptions())
-                        except Exception as ex:
-                            print("NWC Error {}: {}".format(fn, ex))
-                        finally:
-                            t.RollBack() 
+                            errors.append("DWG [{}]: {}".format(item.Number or fn, ex))
                         c += 1
                         pb.update_progress(c, total)
             
             if self.chkExcel.IsChecked: 
-                self._create_excel(selected, folder)
+                excel_path = self._create_excel(selected, folder)
+
+            summary_lines = ["✅ Export Complete!"]
+            if self.chkPDF.IsChecked:
+                summary_lines.append("• PDF: {} sheets".format(pdf_ok))
+            if self.chkDWG.IsChecked:
+                summary_lines.append("• DWG: {} sheets".format(dwg_ok))
+            if excel_path:
+                summary_lines.append("• Excel CSV: {}".format(os.path.basename(excel_path)))
+            if errors:
+                summary_lines.append("\n⚠ Errors ({}):".format(len(errors)))
+                for err in errors[:10]:
+                    summary_lines.append("  - " + err)
+                if len(errors) > 10:
+                    summary_lines.append("  ... and {} more".format(len(errors) - 10))
+
             self.Close()
             os.startfile(folder)
-            self._toast("Done!")
+            forms.alert("\n".join(summary_lines), title="PyMole SuperSheet — Export Summary")
             
         except Exception as ex: 
             forms.alert("Critical Error:\n" + str(ex))
-            import traceback
             traceback.print_exc()
         finally:
             try: uiapp.DialogBoxShowing -= self._safe_dialog_handler

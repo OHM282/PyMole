@@ -626,12 +626,12 @@ def detect_duct_system(doc, duct, user_worksets, systems_dict):
         if re.match(r"^" + re.escape(sc_up) + r"(?:[\s\-_]|$)", duct_type_up):
             return scode
 
-    # 2. Check CNT_System Type, System Type Name, System Name, Duct Type, Workset
-    clues = [duct_type_up]
+    # 2. Check clues in strict priority order (Duct Type -> System Params -> Current Workset fallback)
+    param_clues = []
     try:
         p_cnt = duct.LookupParameter("CNT_System Type")
         if p_cnt and p_cnt.HasValue and p_cnt.AsString():
-            clues.append(safe_upper(p_cnt.AsString()))
+            param_clues.append(safe_upper(p_cnt.AsString()))
     except Exception:
         pass
     try:
@@ -639,27 +639,31 @@ def detect_duct_system(doc, duct, user_worksets, systems_dict):
         if p_sys and p_sys.AsElementId() != DB.ElementId.InvalidElementId:
             se = doc.GetElement(p_sys.AsElementId())
             if se and se.Name:
-                clues.append(safe_upper(se.Name))
+                param_clues.append(safe_upper(se.Name))
     except Exception:
         pass
     try:
         p_sn = duct.get_Parameter(DB.BuiltInParameter.RBS_SYSTEM_NAME_PARAM)
         if p_sn and p_sn.AsString():
-            clues.append(safe_upper(p_sn.AsString()))
+            param_clues.append(safe_upper(p_sn.AsString()))
     except Exception:
         pass
+
+    ws_clues = []
     _, cur_ws_name = get_element_workset_info(duct, user_worksets)
     if cur_ws_name:
-        clues.append(safe_upper(cur_ws_name))
+        ws_clues.append(safe_upper(cur_ws_name))
 
-    combined = u" ".join(clues)
-    for scode in ordered_codes:
-        rule = systems_dict.get(scode, {})
-        kws = rule.get("keywords", [scode])
-        for kw in kws:
-            kw_up = safe_upper(kw)
-            if has_word_token(combined, kw_up):
-                return scode
+    for clue_text in (duct_type_up, u" ".join(param_clues), u" ".join(ws_clues)):
+        if not clue_text:
+            continue
+        for scode in ordered_codes:
+            rule = systems_dict.get(scode, {})
+            kws = rule.get("keywords", [scode])
+            for kw in kws:
+                kw_up = safe_upper(kw)
+                if has_word_token(clue_text, kw_up):
+                    return scode
 
     return None
 
@@ -699,8 +703,10 @@ def find_workset_for_system(system_code, user_worksets, systems_dict):
     return best_ws
 
 
-def resolve_workset_assignment(doc, duct, user_worksets, systems_dict):
+def resolve_workset_assignment(doc, duct, user_worksets, systems_dict, config_data=None):
     system_code = detect_duct_system(doc, duct, user_worksets, systems_dict)
+    if not system_code and config_data:
+        system_code = config_data.get("system_code") or None
     if not doc.IsWorkshared:
         return None, u"Not Workshared", system_code, False
 
@@ -2966,13 +2972,24 @@ def generate_duct_bank_for_duct(doc, duct, config_data, cfg_cache, runtime_cache
 
     # 1. System & Workset
     target_ws_id, ws_name, system_code, align_parent = resolve_workset_assignment(
-        doc, duct, runtime_cache["worksets"], systems_dict
+        doc, duct, runtime_cache["worksets"], systems_dict, config_data=config_data
     )
     report["workset_id"] = target_ws_id
     report["workset_name"] = ws_name
     report["system_code"] = system_code or u"Auto/Inherit"
     if target_ws_id and align_parent:
         set_element_workset(duct, target_ws_id)
+        try:
+            cm = getattr(duct, "ConnectorManager", None)
+            if cm is not None:
+                for conn in cm.Connectors:
+                    for ref in conn.AllRefs:
+                        owner = getattr(ref, "Owner", None)
+                        if owner is not None and owner.Category is not None:
+                            if get_id_val(owner.Category.Id) == int(DB.BuiltInCategory.OST_DuctFitting):
+                                set_element_workset(owner, target_ws_id)
+        except Exception:
+            pass
 
     # Read inherited parameters from Parent Duct (CNT_System Type, CNT_Zone Element, CNT_Remarks, PS_Warnings + all CNT_*/PS_*)
     inherit_names = spacer_settings.get(
