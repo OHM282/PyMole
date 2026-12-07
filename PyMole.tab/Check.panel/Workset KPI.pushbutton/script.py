@@ -39,7 +39,7 @@ def run_workset_kpi():
         forms.alert("This model is not workshared.\nWorksets are not available in this document.", title="Workset KPI", exitscript=True)
 
     out = output.get_output()
-    out.set_title("P13 - Workset KPI Dashboard")
+    out.set_title("PyMole - Workset KPI Dashboard")
     out.set_width(950)
     out.set_height(750)
 
@@ -252,7 +252,7 @@ def run_workset_kpi():
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>P13 - Workset KPI Dashboard</title>
+<title>PyMole - Workset KPI Dashboard</title>
 <style>
   :root {
     --bg-main: #0b0f19;
@@ -326,7 +326,7 @@ def run_workset_kpi():
 
 <div class="header">
   <div>
-    <h1>⚡ P13 - Workset KPI Dashboard <span class="badge" id="model-title"></span></h1>
+    <h1>⚡ PyMole - Workset KPI Dashboard <span class="badge" id="model-title"></span></h1>
     <p style="color: var(--text-secondary); font-size: 12px; margin-top: 4px;">Live BIM Standards & Performance Audit &bull; Active Revit Model</p>
   </div>
   <div>
@@ -575,7 +575,7 @@ def run_workset_kpi():
         webbrowser.open("file:///" + temp_html_path.replace("\\", "/"))
 
     # 6. Output Native Clean Summary in pyRevit Window (No IE Script Error!)
-    out.print_md("# **⚡ P13 - Workset KPI Dashboard**")
+    out.print_md("# **⚡ PyMole - Workset KPI Dashboard**")
     out.print_md("### Model: **{}** &nbsp;|&nbsp; Status: **{} ({}/100)**".format(doc.Title, overall_status, overall_score))
     out.print_md("---")
     out.print_md("🌐 **เปิดหน้าต่าง Interactive Dashboard แบบเต็มจอในเบราว์เซอร์ของคุณเรียบร้อยแล้ว**")

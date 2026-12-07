@@ -818,20 +818,20 @@ class ElementStatusForm(Form):
         self.InitializeComponent()
 
     def InitializeComponent(self):
-        self.Text = "G-Element Status Manager (Google Sheet Sync)"
+        self.Text = "PyMole G-Element Status Manager (Google Sheet Sync)"
         self.Width, self.Height = 980, 860
         self.StartPosition = FormStartPosition.CenterScreen
         self.Font = Font("Segoe UI", 9)
-        self.BackColor = Color.White
+        self.BackColor = Color.FromArgb(244, 245, 247)
 
         root = TableLayoutPanel(Dock=DockStyle.Fill, RowCount=4, ColumnCount=1)
         root.RowStyles.Add(RowStyle(SizeType.Absolute, 80))
         root.RowStyles.Add(RowStyle(SizeType.Percent, 100))
         root.RowStyles.Add(RowStyle(SizeType.Absolute, 145))
 
-        # Header
-        header_panel = Panel(Dock=DockStyle.Fill, BackColor=Color.FromArgb(0, 70, 140))
-        lbl_title = Label(Text="G-Element Status Manager", ForeColor=Color.White,
+        # Header (PyMole Deep Navy #1B365D)
+        header_panel = Panel(Dock=DockStyle.Fill, BackColor=Color.FromArgb(27, 54, 93))
+        lbl_title = Label(Text="PyMole G-Element Status Manager", ForeColor=Color.White,
                           Font=Font("Segoe UI", 14, FontStyle.Bold), AutoSize=True, Location=Point(15, 12))
         status_txt = "READY (Auto-Setup Completed)" if self.setup_status in ["created", "exists"] else "ERROR"
         status_clr = Color.LimeGreen if "READY" in status_txt else Color.OrangeRed

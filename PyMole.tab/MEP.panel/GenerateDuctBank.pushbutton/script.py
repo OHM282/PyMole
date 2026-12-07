@@ -742,6 +742,20 @@ def open_autoroute_tool(cfg_cache):
         forms.alert(u"Auto-Route ล้มเหลว:\n{}".format(eng.unicode_safe(ex_ar)), title=u"Auto-Route Error")
 
 
+def open_spacers_only_tool(cfg_cache, preselected=None):
+    """สร้างเฉพาะหวี (Spacers Only) รองรับทั้ง Duct ตรงปกติและแนวโค้ง 3D"""
+    try:
+        import duct_bank_spacers_only as sp_mod
+        try:
+            reload(sp_mod)
+        except NameError:
+            import importlib
+            importlib.reload(sp_mod)
+        sp_mod.run_spacers_only_workflow(cfg_cache, preselected=preselected)
+    except Exception as ex_sp:
+        forms.alert(u"Spacers Only ล้มเหลว:\n{}".format(eng.unicode_safe(ex_sp)), title=u"Spacers Only Error")
+
+
 # ----------------------------------------------------------------------
 # Main Entry Point (Unified Single-Button Duct Bank Suite)
 # ----------------------------------------------------------------------
@@ -785,13 +799,14 @@ def main():
         opt_editor = u"📐 Visual Profile Editor — ออกแบบ/แก้หน้าตัด Duct Bank (พรีวิว 2D สด)"
         opt_section = u"✂️ Auto Cross-Section & Dimensioning — สร้างรูปตัด + ใส่ Dim/Tag/ระดับ อัตโนมัติ"
         opt_autoroute = u"🧭 Auto-Route Duct Bank — เดินดักหลบสิ่งกีดขวางอัตโนมัติ (ข้าม Link / ≤22.5°)"
+        opt_spacers_only = u"🧱 Spacers Only — สร้างเฉพาะหวี (Duct ตรง / แนวโค้ง 3D)"
         opt_ui = u"⚙️ ตั้งค่าระยะหวี (@ / บ่อ / จุดหักงอ) & ค่าพารามิเตอร์ที่ต้องฝัง (Settings UI)"
         opt_unhost = u"🔓 Unhost Spacer Blocks — ปลดหวีเก่าไปวาง ROAD LEVEL (3D Verified)"
         opt_learn = u"🎓 Learn From Sample Duct — เรียนรู้แบบใหม่จากตัวอย่างในโมเดล"
         opt_csv = u"📊 นำเข้า / ส่งออก Excel (CSV) & จัดการ Project Config"
 
         action = forms.CommandSwitchWindow.show(
-            [opt_gen, opt_autoroute, opt_recheck, opt_af, opt_section, opt_editor, opt_ui, opt_unhost, opt_learn, opt_csv],
+            [opt_gen, opt_spacers_only, opt_autoroute, opt_recheck, opt_af, opt_section, opt_editor, opt_ui, opt_unhost, opt_learn, opt_csv],
             message=u"P13 Duct Bank Suite v3.5 ({} แบบ / {} ระบบ | หวี: บ่อ {:.0f} / หักงอ {:.0f} / @{:.0f} mm)".format(
                 len(cfg_cache["types"]), len(cfg_cache["systems"]), g_pit, g_bend, g_max
             )
@@ -801,6 +816,8 @@ def main():
 
         if action == opt_gen:
             run_generate_workflow(cfg_cache, preselected_ducts=preselected)
+        elif action == opt_spacers_only:
+            open_spacers_only_tool(cfg_cache, preselected=preselected)
         elif action == opt_autoroute:
             open_autoroute_tool(cfg_cache)
         elif action == opt_recheck:

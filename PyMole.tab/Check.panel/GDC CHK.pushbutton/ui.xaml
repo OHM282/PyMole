@@ -22,7 +22,7 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <Border Grid.Row="0" Background="#1A73E8" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
+        <Border Grid.Row="0" Background="#1B365D" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -30,7 +30,7 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Background="#EA4335" CornerRadius="3" Padding="6,2" Margin="0,0,8,0">
+                        <Border Background="#0EA5E9" CornerRadius="3" Padding="6,2" Margin="0,0,8,0">
                             <TextBlock Text="GDC HEALTH" Foreground="White" FontSize="11" FontWeight="Bold"/>
                         </Border>
                         <TextBlock Text="Google Data Center Model Health Check &amp; 1-Click Auto-Fixer" 
@@ -40,8 +40,8 @@
                                Foreground="#E8F0FE" FontSize="11" Margin="0,3,0,0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
-                    <Border Background="#0D47A1" CornerRadius="4" Padding="8,4">
-                        <TextBlock Text="P13 Check Tools" Foreground="#E0E0E0" FontSize="11" FontWeight="SemiBold"/>
+                    <Border Background="#2C3E50" CornerRadius="4" Padding="8,4">
+                        <TextBlock Text="PyMole Check Tools" Foreground="#E0E0E0" FontSize="11" FontWeight="SemiBold"/>
                     </Border>
                 </StackPanel>
             </Grid>

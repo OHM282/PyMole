@@ -1,0 +1,4 @@
+title: "Coord\nAuditor"
+tooltip: "Batch audit Shared Coordinates, Master Link, Survey Point, and Zone Baselines across hundreds of Revit Cloud Models with Interactive HTML Dashboard & Nightly Scheduler."
+author: "PyMole Tools (P13)"
+context: zero-doc

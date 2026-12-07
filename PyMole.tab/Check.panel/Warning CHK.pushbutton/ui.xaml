@@ -1,11 +1,42 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Warning CHK - Revit Model Warnings Inspector &amp; Auto-Fixer" 
-        Height="760" Width="1200" MinHeight="580" MinWidth="950"
-        WindowStartupLocation="CenterScreen" 
+        Title="Warning CHK v2.5 - Safe Warnings Inspector &amp; Assisted Fix Suite"
+        Height="850" Width="1340" MinHeight="660" MinWidth="1060"
+        WindowStartupLocation="CenterScreen"
         Background="#F4F5F7" FontFamily="Segoe UI" FontSize="12">
 
-    <Grid Margin="16">
+    <Window.Resources>
+        <Style x:Key="ChipBtnStyle" TargetType="Button">
+            <Setter Property="Height" Value="25"/>
+            <Setter Property="Padding" Value="9,0"/>
+            <Setter Property="Margin" Value="0,0,5,4"/>
+            <Setter Property="Background" Value="#F1F5F9"/>
+            <Setter Property="Foreground" Value="#334155"/>
+            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style x:Key="FixBtnStyle" TargetType="Button">
+            <Setter Property="Height" Value="29"/>
+            <Setter Property="Padding" Value="11,0"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style x:Key="NavBtnStyle" TargetType="Button">
+            <Setter Property="Height" Value="29"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="14">
         <Grid.RowDefinitions>
             <!-- 0: Header -->
             <RowDefinition Height="Auto"/>
@@ -13,16 +44,20 @@
             <RowDefinition Height="Auto"/>
             <!-- 2: Alert / Status Banner -->
             <RowDefinition Height="Auto"/>
-            <!-- 3: Search & Filter Chips -->
+            <!-- 3: Search, Selection & Filter Chips -->
             <RowDefinition Height="Auto"/>
-            <!-- 4: DataGrid -->
+            <!-- 4: Main DataGrid -->
             <RowDefinition Height="*"/>
-            <!-- 5: Footer Actions -->
+            <!-- 5: Selected Row Detail & Safety Inspector -->
+            <RowDefinition Height="Auto"/>
+            <!-- 6: Assisted Fix Toolbar (Dedicated Row - Zero Overlap) -->
+            <RowDefinition Height="Auto"/>
+            <!-- 7: Guided Review Navigation & Export Bar (Dedicated Row - Zero Overlap) -->
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <Border Grid.Row="0" Background="#1B365D" CornerRadius="6" Padding="16,12" Margin="0,0,0,12">
+        <!-- 0: Header -->
+        <Border Grid.Row="0" Background="#1B365D" CornerRadius="6" Padding="14,9" Margin="0,0,0,9">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -30,37 +65,37 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Background="#D97706" CornerRadius="3" Padding="6,2" Margin="0,0,8,0">
-                            <TextBlock Text="WARNING CHK" Foreground="White" FontSize="12" FontWeight="Bold"/>
+                        <Border Background="#D97706" CornerRadius="3" Padding="7,2" Margin="0,0,8,0">
+                            <TextBlock Text="WARNING CHK v2.5" Foreground="White" FontSize="11.5" FontWeight="Bold"/>
                         </Border>
-                        <TextBlock Text="Revit Model Warnings Inspector &amp; Auto-Fixer" 
-                                   Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <TextBlock Text="Safe Revit Warnings Inspector &amp; Assisted Fix Suite"
+                                   Foreground="White" FontSize="15.5" FontWeight="Bold" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <TextBlock Text="ตรวจสอบ จัดกลุ่ม และแก้ไข Warnings ในโมเดล Revit อัตโนมัติ พร้อมฟังก์ชัน 1-Click Auto-Fix และ Isolate 3D" 
-                               Foreground="#B0C4DE" FontSize="11" Margin="0,4,0,0"/>
+                    <TextBlock Text="ครบเครื่องมือช่วยแก้ปลอดภัย: ลบตัวซ้ำ (+กฎ Workset) • ดึงตรง Off-Axis • Unjoin ชิ้นไม่ชน • แก้/ล้าง Mark ซ้ำ • เลือกปิด Calc ท่อ • โหมดเดินตรวจทีละจุด"
+                               Foreground="#CBD5E1" FontSize="11" Margin="0,3,0,0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
-                    <Border Background="#2C3E50" CornerRadius="4" Padding="8,4">
-                        <TextBlock Text="P13 Check Tools" Foreground="#E0E0E0" FontSize="11" FontWeight="SemiBold"/>
+                    <Border Background="#2C4A73" CornerRadius="4" Padding="10,4" BorderBrush="#476A96" BorderThickness="1">
+                        <TextBlock Text="PyMole Check Tools" Foreground="#F1F5F9" FontSize="11" FontWeight="SemiBold"/>
                     </Border>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- KPI Cards -->
-        <Grid Grid.Row="1" Margin="0,0,0,12">
+        <!-- 1: KPI Cards -->
+        <Grid Grid.Row="1" Margin="0,0,0,9">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="10"/>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="10"/>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="10"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
             <!-- Card 1: Total Warnings -->
-            <Border Grid.Column="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,10">
+            <Border Grid.Column="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="11,7">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -68,15 +103,15 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
                         <TextBlock Text="TOTAL WARNINGS" FontSize="10" FontWeight="Bold" Foreground="#64748B"/>
-                        <TextBlock x:Name="lbl_kpi_total" Text="0" FontSize="22" FontWeight="Bold" Foreground="#1E293B" Margin="0,2,0,0"/>
-                        <TextBlock Text="คำเตือนทั้งหมดในโมเดล" FontSize="10" Foreground="#94A3B8"/>
+                        <TextBlock x:Name="lbl_kpi_total" Text="0" FontSize="21" FontWeight="Bold" Foreground="#1E293B" Margin="0,1,0,0"/>
+                        <TextBlock x:Name="lbl_kpi_total_sub" Text="คำเตือนทั้งหมดในโมเดล" FontSize="10" Foreground="#94A3B8"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Text="⚠️" FontSize="24" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                    <TextBlock Grid.Column="1" Text="⚠️" FontSize="21" VerticalAlignment="Center" Margin="4,0,0,0"/>
                 </Grid>
             </Border>
 
-            <!-- Card 2: Duplicate Instances (High Risk) -->
-            <Border Grid.Column="2" Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="12,10">
+            <!-- Card 2: Duplicate Instances -->
+            <Border Grid.Column="2" Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="11,7">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -84,205 +119,233 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
                         <TextBlock Text="DUPLICATE INSTANCES" FontSize="10" FontWeight="Bold" Foreground="#DC2626"/>
-                        <TextBlock x:Name="lbl_kpi_duplicates" Text="0" FontSize="22" FontWeight="Bold" Foreground="#DC2626" Margin="0,2,0,0"/>
-                        <TextBlock Text="วัตถุซ้อนทับ (คิดปริมาณซ้ำ)" FontSize="10" Foreground="#EF4444"/>
+                        <TextBlock x:Name="lbl_kpi_duplicates" Text="0" FontSize="21" FontWeight="Bold" Foreground="#DC2626" Margin="0,1,0,0"/>
+                        <TextBlock x:Name="lbl_kpi_dup_sub" Text="ปลอดภัย 0 • ต้องตรวจเอง 0" FontSize="10" Foreground="#B91C1C"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Text="👥" FontSize="24" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                    <TextBlock Grid.Column="1" Text="👥" FontSize="21" VerticalAlignment="Center" Margin="4,0,0,0"/>
                 </Grid>
             </Border>
 
-            <!-- Card 3: Rogue CAD > 20 Miles -->
-            <Border Grid.Column="4" Background="#FDF4FF" BorderBrush="#F0ABFC" BorderThickness="1" CornerRadius="6" Padding="12,10">
+            <!-- Card 3: Assisted Fixable (Off-Axis / Unjoin / Mark / MEP) -->
+            <Border Grid.Column="4" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="6" Padding="11,7">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="CAD > 20 MILES" FontSize="10" FontWeight="Bold" Foreground="#7C3AED"/>
-                        <TextBlock x:Name="lbl_kpi_cad" Text="0" FontSize="22" FontWeight="Bold" Foreground="#7C3AED" Margin="0,2,0,0"/>
-                        <TextBlock Text="CAD ขอบเขตเกิน 33km (จอแกว่ง)" FontSize="10" Foreground="#A855F7"/>
+                        <TextBlock Text="ASSISTED FIX TOOLS" FontSize="10" FontWeight="Bold" Foreground="#1D4ED8"/>
+                        <TextBlock x:Name="lbl_kpi_assisted" Text="0" FontSize="21" FontWeight="Bold" Foreground="#1D4ED8" Margin="0,1,0,0"/>
+                        <TextBlock x:Name="lbl_kpi_assisted_sub" Text="Off-Axis 0 • Unjoin 0 • Mark 0 • MEP 0" FontSize="10" Foreground="#1E40AF"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Text="📐" FontSize="24" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                    <TextBlock Grid.Column="1" Text="🛠️" FontSize="21" VerticalAlignment="Center" Margin="4,0,0,0"/>
                 </Grid>
             </Border>
 
-            <!-- Card 4: 1-Click Auto-Fixable -->
-            <Border Grid.Column="6" Background="#F0FDF4" BorderBrush="#BBF7D0" BorderThickness="1" CornerRadius="6" Padding="12,10">
+            <!-- Card 4: Verified 100% Safe Auto-Fix -->
+            <Border Grid.Column="6" Background="#F0FDF4" BorderBrush="#BBF7D0" BorderThickness="1" CornerRadius="6" Padding="11,7">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="AUTO-FIXABLE" FontSize="10" FontWeight="Bold" Foreground="#059669"/>
-                        <TextBlock x:Name="lbl_kpi_autofix" Text="0" FontSize="22" FontWeight="Bold" Foreground="#059669" Margin="0,2,0,0"/>
-                        <TextBlock Text="แก้ไขอัตโนมัติได้ทันที" FontSize="10" Foreground="#10B981"/>
+                        <TextBlock Text="VERIFIED SAFE 100%" FontSize="10" FontWeight="Bold" Foreground="#059669"/>
+                        <TextBlock x:Name="lbl_kpi_autofix" Text="0" FontSize="21" FontWeight="Bold" Foreground="#059669" Margin="0,1,0,0"/>
+                        <TextBlock x:Name="lbl_kpi_autofix_sub" Text="ผ่านตรวจความปลอดภัย โมเดลไม่เพี้ยน" FontSize="10" Foreground="#15803D"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Text="⚡" FontSize="24" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                    <TextBlock Grid.Column="1" Text="✅" FontSize="21" VerticalAlignment="Center" Margin="4,0,0,0"/>
                 </Grid>
             </Border>
         </Grid>
 
-        <!-- Status / Alert Banner -->
-        <Border Grid.Row="2" x:Name="banner_status" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,12">
+        <!-- 2: Status / Alert Banner -->
+        <Border Grid.Row="2" x:Name="banner_status" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="6" Padding="11,6" Margin="0,0,0,8">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="banner_icon" Grid.Column="0" Text="💡" FontSize="18" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBlock x:Name="banner_icon" Grid.Column="0" Text="🛡️" FontSize="15" VerticalAlignment="Center" Margin="0,0,9,0"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock x:Name="banner_title" Text="กำลังสแกน Warnings ในโมเดล..." FontWeight="Bold" FontSize="12" Foreground="#92400E"/>
-                    <TextBlock x:Name="banner_desc" Text="ระบบจะจัดกลุ่มและแนะนำการแก้ไขที่ปลอดภัยที่สุด" FontSize="11" Foreground="#B45309" Margin="0,2,0,0"/>
+                    <TextBlock x:Name="banner_title" Text="กำลังสแกนและวิเคราะห์ความปลอดภัย Warnings ในโมเดล..." FontWeight="Bold" FontSize="11.5" Foreground="#92400E"/>
+                    <TextBlock x:Name="banner_desc" Text="ทุกปุ่มเครื่องมือช่วยแก้จะแสดงหน้าต่าง Preview ให้ตรวจสอบและยืนยันก่อนแก้จริงทุกครั้ง (Undo Ctrl+Z ได้เสมอ)" FontSize="11" Foreground="#B45309" Margin="0,1,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- Search & Filter Bar -->
-        <Border Grid.Row="3" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="260"/>
-                    <ColumnDefinition Width="12"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+        <!-- 3: Search, Selection & WrapPanel Filter Chips -->
+        <Border Grid.Row="3" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,8">
+            <StackPanel>
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="320"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
 
-                <!-- Search Box -->
-                <Grid Grid.Column="0">
-                    <TextBox x:Name="txt_search" Height="26" VerticalContentAlignment="Center" Padding="6,0" 
-                             BorderBrush="#CBD5E1" BorderThickness="1"/>
-                    <TextBlock x:Name="lbl_search_hint" Text="🔍 ค้นหาคำเตือน, Element ID, หมวดหมู่..." 
-                               Foreground="#94A3B8" VerticalAlignment="Center" Margin="8,0,0,0" IsHitTestVisible="False"/>
+                    <Grid Grid.Column="0">
+                        <TextBox x:Name="txt_search" Height="25" VerticalContentAlignment="Center" Padding="8,0"
+                                 BorderBrush="#CBD5E1" BorderThickness="1"/>
+                        <TextBlock x:Name="lbl_search_hint" Text="🔍 ค้นหาข้อความเตือน, ID, หมวดหมู่, Family, Workset..."
+                                   Foreground="#94A3B8" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False" FontSize="11"/>
+                    </Grid>
+
+                    <TextBlock x:Name="lbl_grid_count" Grid.Column="1" Text="" VerticalAlignment="Center"
+                               Foreground="#64748B" FontSize="11.5" Margin="12,0"/>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="btn_check_safe" Content="✅ ติ๊กเฉพาะ Safe" Height="25" Padding="8,0" Margin="0,0,5,0"
+                                Background="#ECFDF5" Foreground="#065F46" BorderBrush="#6EE7B7" BorderThickness="1" FontWeight="SemiBold" Cursor="Hand"
+                                ToolTip="ติ๊กเฉพาะแถวที่ผ่านการตรวจความปลอดภัย 100% ในหน้าปัจจุบัน"/>
+                        <Button x:Name="btn_check_selected" Content="☑ ติ๊กแถวที่ไฮไลต์" Height="25" Padding="8,0" Margin="0,0,5,0"
+                                Background="#F8FAFC" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
+                        <Button x:Name="btn_check_all" Content="☑ ติ๊กทั้งหมด" Height="25" Padding="8,0" Margin="0,0,5,0"
+                                Background="#F8FAFC" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
+                        <Button x:Name="btn_uncheck_all" Content="☐ ยกเลิกติ๊ก" Height="25" Padding="8,0"
+                                Background="#F8FAFC" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
+                    </StackPanel>
                 </Grid>
 
-                <!-- Filter Chips -->
-                <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="btn_filter_all" Content="ทั้งหมด" Height="24" Padding="10,0" Margin="0,0,4,0" 
-                                Background="#1B365D" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"/>
-                        <Button x:Name="btn_filter_autofix" Content="⚡ Auto-Fixable" Height="24" Padding="10,0" Margin="0,0,4,0" 
-                                Background="#F1F5F9" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
-                        <Button x:Name="btn_filter_duplicates" Content="👥 Duplicate Instances" Height="24" Padding="10,0" Margin="0,0,4,0" 
-                                Background="#F1F5F9" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
-                        <Button x:Name="btn_filter_cad" Content="📐 CAD &gt; 20 Miles" Height="24" Padding="10,0" Margin="0,0,4,0" 
-                                Background="#F1F5F9" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
-                        <Button x:Name="btn_filter_duplicate_val" Content="🏷️ Duplicate Values" Height="24" Padding="10,0" Margin="0,0,4,0" 
-                                Background="#F1F5F9" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
-                        <Button x:Name="btn_filter_offaxis" Content="📏 Off-Axis / Overlap" Height="24" Padding="10,0" Margin="0,0,4,0" 
-                                Background="#F1F5F9" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
-                        <Button x:Name="btn_filter_mep" Content="🔌 MEP Disconnect" Height="24" Padding="10,0" Margin="0,0,4,0" 
-                                Background="#F1F5F9" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
-                        <Button x:Name="btn_filter_other" Content="⚪ อื่นๆ / Info" Height="24" Padding="10,0" 
-                                Background="#F1F5F9" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
-                    </StackPanel>
-                </ScrollViewer>
-
-                <!-- Selection Helpers -->
-                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="btn_check_selected" Content="☑ ติ๊กแถวที่เลือก" Height="24" Padding="8,0" Margin="0,0,4,0" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand" ToolTip="ติ๊กเลือก Checkbox เฉพาะแถวที่เลือก/ไฮไลต์อยู่ (หรือกดปุ่ม Spacebar บนคีย์บอร์ด)"/>
-                    <Button x:Name="btn_check_all" Content="☑ ติ๊กทั้งหมด" Height="24" Padding="8,0" Margin="0,0,4,0" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
-                    <Button x:Name="btn_uncheck_all" Content="☐ ยกเลิกติ๊ก" Height="24" Padding="8,0" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
-                </StackPanel>
-            </Grid>
+                <!-- Filter Chips (WrapPanel: always fully visible) -->
+                <WrapPanel Orientation="Horizontal" Margin="0,1,0,-4">
+                    <Button x:Name="btn_filter_all" Content="ทั้งหมด (0)" Style="{StaticResource ChipBtnStyle}"
+                            Background="#1B365D" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+                    <Button x:Name="btn_filter_safe" Content="✅ Safe 100% (0)" Style="{StaticResource ChipBtnStyle}"/>
+                    <Button x:Name="btn_filter_duplicates" Content="👥 Duplicate (0)" Style="{StaticResource ChipBtnStyle}"/>
+                    <Button x:Name="btn_filter_offaxis" Content="📏 Off-Axis (0)" Style="{StaticResource ChipBtnStyle}"/>
+                    <Button x:Name="btn_filter_ghost_join" Content="🔗 Ghost Join (0)" Style="{StaticResource ChipBtnStyle}"/>
+                    <Button x:Name="btn_filter_duplicate_val" Content="🏷️ Dup Values (0)" Style="{StaticResource ChipBtnStyle}"/>
+                    <Button x:Name="btn_filter_mep" Content="🔌 MEP (0)" Style="{StaticResource ChipBtnStyle}"/>
+                    <Button x:Name="btn_filter_cad" Content="📐 CAD &gt;20mi (0)" Style="{StaticResource ChipBtnStyle}"/>
+                    <Button x:Name="btn_filter_other" Content="⚪ อื่นๆ (0)" Style="{StaticResource ChipBtnStyle}"/>
+                </WrapPanel>
+            </StackPanel>
         </Border>
 
-        <!-- Main DataGrid -->
-        <Border Grid.Row="4" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="2" Margin="0,0,0,12">
-            <DataGrid x:Name="grid_warnings" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" 
-                      SelectionMode="Extended" SelectionUnit="FullRow" RowHeight="32" Background="White" BorderThickness="0"
+        <!-- 4: Main DataGrid -->
+        <Border Grid.Row="4" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="2" Margin="0,0,0,8">
+            <DataGrid x:Name="grid_warnings" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                      SelectionMode="Extended" SelectionUnit="FullRow" RowHeight="29" Background="White" BorderThickness="0"
                       HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F5F9"
-                      AlternatingRowBackground="#F8FAFC">
+                      AlternatingRowBackground="#F8FAFC" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                 <DataGrid.Columns>
-                    <!-- Checkbox -->
-                    <DataGridTemplateColumn Width="38" Header="เลือก">
+                    <DataGridTemplateColumn Width="42" Header="เลือก">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
+                                <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <!-- Status / Severity Badge -->
-                    <DataGridTemplateColumn Header="ระดับ / วิธีแก้" Width="130">
+                    <DataGridTemplateColumn Header="ความปลอดภัย / วิธีแก้" Width="155">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Border Background="{Binding StatusBg}" CornerRadius="3" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
+                                <Border Background="{Binding StatusBg}" CornerRadius="3" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,0"
+                                        ToolTip="{Binding SafetyDetail}">
                                     <TextBlock Text="{Binding StatusIcon}" Foreground="{Binding StatusColor}" FontWeight="Bold" FontSize="11"/>
                                 </Border>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <!-- Group / Category -->
-                    <DataGridTextColumn Header="กลุ่ม Warning" Binding="{Binding CategoryGroup}" Width="150" IsReadOnly="True" FontWeight="SemiBold"/>
-
-                    <!-- Description -->
-                    <DataGridTextColumn Header="ข้อความแจ้งเตือน (Description)" Binding="{Binding Description}" Width="*" IsReadOnly="True"/>
-
-                    <!-- Element Count -->
-                    <DataGridTextColumn Header="จำนวนชิ้น" Binding="{Binding ElementCount}" Width="75" IsReadOnly="True"/>
-
-                    <!-- Element IDs -->
+                    <DataGridTextColumn Header="กลุ่ม Warning" Binding="{Binding CategoryGroup}" Width="135" IsReadOnly="True" FontWeight="SemiBold"/>
+                    <DataGridTextColumn Header="ข้อความแจ้งเตือน (Description)" Binding="{Binding Description}" Width="*" MinWidth="260" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="ชิ้น" Binding="{Binding ElementCount}" Width="42" IsReadOnly="True"/>
                     <DataGridTextColumn Header="Element IDs" Binding="{Binding FailingIdsStr}" Width="140" IsReadOnly="True" FontWeight="SemiBold"/>
-
-                    <!-- Category -->
-                    <DataGridTextColumn Header="หมวดหมู่วัตถุ" Binding="{Binding CategoryNamesStr}" Width="120" IsReadOnly="True"/>
-
-                    <!-- Family / Type -->
-                    <DataGridTextColumn Header="Family / Type" Binding="{Binding FamilyTypesStr}" Width="150" IsReadOnly="True"/>
-
-                    <!-- Workset -->
-                    <DataGridTextColumn Header="เวิร์กเซต" Binding="{Binding WorksetsStr}" Width="110" IsReadOnly="True"/>
-
-                    <!-- Level -->
+                    <DataGridTextColumn Header="หมวดหมู่วัตถุ" Binding="{Binding CategoryNamesStr}" Width="125" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="Family / Type" Binding="{Binding FamilyTypesStr}" Width="160" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="เวิร์กเซต" Binding="{Binding WorksetsStr}" Width="120" IsReadOnly="True"/>
                     <DataGridTextColumn Header="ชั้น (Level)" Binding="{Binding LevelsStr}" Width="90" IsReadOnly="True"/>
                 </DataGrid.Columns>
             </DataGrid>
         </Border>
 
-        <!-- Footer Actions -->
-        <Grid Grid.Row="5">
+        <!-- 5: Selected Row Detail & Safety Inspector -->
+        <Border Grid.Row="5" x:Name="panel_inspector" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="inspector_badge" Grid.Column="0" Background="#E2E8F0" CornerRadius="4" Padding="8,4" VerticalAlignment="Center" Margin="0,0,10,0">
+                    <TextBlock x:Name="lbl_inspector_tag" Text="🔎 Inspector" FontSize="11" FontWeight="Bold" Foreground="#334155"/>
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="lbl_inspector_title" Text="คลิกเลือกแถวเพื่อดูรายละเอียดเต็ม + ผลตรวจความปลอดภัย • หรือกด 'ถัดไป &amp; Isolate ▶' เพื่อเดินไล่แก้ทีละจุด"
+                               FontSize="11.5" FontWeight="SemiBold" Foreground="#1E293B" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="lbl_inspector_detail" Text="Tip: Shift/Ctrl เลือกหลายแถว • Spacebar สลับติ๊ก • ดับเบิลคลิกซูมใน Revit • หน้าต่างเปิดค้างคู่ Revit ได้ตลอดเวลา"
+                               FontSize="11" Foreground="#475569" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+                <TextBlock x:Name="lbl_selection_summary" Grid.Column="2" Text="ไฮไลต์: 0 • ติ๊ก: 0"
+                           Foreground="#1B365D" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </Grid>
+        </Border>
+
+        <!-- 6: Dedicated Assisted Fix Toolbar (Modify Model — All Preview-Verified!) -->
+        <Border Grid.Row="6" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,7">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="🛠️ เครื่องมือช่วยแก้ (Preview):" VerticalAlignment="Center"
+                           Foreground="#334155" FontWeight="Bold" FontSize="11.5" Margin="0,0,10,0"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="btn_fix_duplicates" Content="⚡ ลบตัวซ้ำ (0)" Style="{StaticResource FixBtnStyle}"
+                            Background="#059669"
+                            ToolTip="ตรวจสอบ Keep vs Delete + กฎเลือกเก็บตาม Workset ก่อนลบจริง"/>
+                    <Button x:Name="btn_fix_offaxis" Content="📏 ดึงตรง Off-Axis (0)" Style="{StaticResource FixBtnStyle}"
+                            Background="#2563EB"
+                            ToolTip="ดึงเส้น/คาน/ผนัง/ท่อที่เอียงเล็กน้อยให้ตรงแกน X/Y/Grid โดยคงความยาวและระดับ Z เดิม (แสดงมุมเอียงและระยะขยับเป็น mm ก่อนแก้)"/>
+                    <Button x:Name="btn_fix_ghost_join" Content="🔗 Unjoin ไม่ชน (0)" Style="{StaticResource FixBtnStyle}"
+                            Background="#0D9488"
+                            ToolTip="ยกเลิก Join ของชิ้นงานที่ไม่ได้ชนกันแล้ว (Joined but do not intersect) — ปลอดภัย 100% ไม่กระทบ Geometry"/>
+                    <Button x:Name="btn_fix_duplicate_marks" Content="🏷️ แก้/ล้าง Mark ซ้ำ (0)" Style="{StaticResource FixBtnStyle}"
+                            Background="#0284C7"
+                            ToolTip="แก้ค่าพารามิเตอร์ซ้ำแบบกันชนทั้งโมเดล หรือเลือกล้างค่า Mark ที่ซ้ำให้ว่าง (มี Preview ก่อนแก้)"/>
+                    <Button x:Name="btn_fix_mep_calc" Content="💨 จัดการ Calc ท่อ (0)" Style="{StaticResource FixBtnStyle}"
+                            Background="#D97706" Margin="0"
+                            ToolTip="เลือกปิด Calculations = None เฉพาะระบบท่อที่ต้องการทีละระบบ"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 7: Dedicated Navigation, Guided Review & Export Bar -->
+        <Grid Grid.Row="7">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Left: 1-Click Auto-Fix Actions -->
+            <!-- Left: Guided Review & Revit Camera Navigation -->
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="btn_fix_duplicates" Content="⚡ ลบตัวซ้ำ (Delete Duplicates)" Height="30" Padding="12,0" Margin="0,0,6,0" 
-                        Background="#059669" Foreground="White" BorderThickness="0" FontWeight="Bold" Cursor="Hand"/>
-                <Button x:Name="btn_fix_duplicate_marks" Content="🏷️ แก้ไข Mark ซ้ำ" Height="30" Padding="10,0" Margin="0,0,6,0" 
-                        Background="#0284C7" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"/>
-                <Button x:Name="btn_fix_mep_calc" Content="💨 ปิด Calc ท่อ (Fix Disconnects)" Height="30" Padding="12,0" Margin="0,0,6,0" 
-                        Background="#D97706" Foreground="White" BorderThickness="0" FontWeight="Bold" Cursor="Hand"/>
+                <Button x:Name="btn_prev_isolate" Content="◀ ก่อนหน้า" Style="{StaticResource NavBtnStyle}"
+                        Background="#F8FAFC" Foreground="#1E293B" BorderBrush="#CBD5E1" BorderThickness="1" FontWeight="SemiBold"
+                        ToolTip="ย้อนกลับแถวก่อนหน้าและ Isolate/Zoom ใน Revit ทันที"/>
+                <Button x:Name="btn_select_revit" Content="🎯 Select ใน Revit" Style="{StaticResource NavBtnStyle}"
+                        Background="#1B365D" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+                <Button x:Name="btn_isolate_3d" Content="📦 Isolate 3D / View" Style="{StaticResource NavBtnStyle}"
+                        Background="#7C3AED" Foreground="White" BorderThickness="0" FontWeight="SemiBold"/>
+                <Button x:Name="btn_next_isolate" Content="ถัดไป &amp; Isolate ▶" Style="{StaticResource NavBtnStyle}"
+                        Background="#4F46E5" Foreground="White" BorderThickness="0" FontWeight="Bold"
+                        ToolTip="โหมดเดินตรวจทีละจุด: เลื่อนไป Warning ถัดไป + Select + Isolate ใน Revit ทันที"/>
             </StackPanel>
 
-            <!-- Center: Modeless Info Hint -->
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
-                <Border Background="#F1F5F9" CornerRadius="12" Padding="12,4" BorderBrush="#E2E8F0" BorderThickness="1">
-                    <TextBlock Text="💡 เลือกได้หลายรายการพร้อมกัน (คลิกหลายแถว/Shift/Ctrl/Spacebar) • หน้าต่างเปิดค้างคู่กับ Revit ได้ตลอดเวลา" 
-                               Foreground="#475569" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                </Border>
-            </StackPanel>
-
-            <!-- Right: Inspection & Navigation Actions -->
+            <!-- Right: Utilities & Close -->
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="btn_select_revit" Content="🎯 Select ใน Revit" Height="30" Padding="12,0" Margin="0,0,6,0" 
-                        Background="#1B365D" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"/>
-                <Button x:Name="btn_isolate_3d" Content="📦 Isolate ใน 3D Box" Height="30" Padding="12,0" Margin="0,0,6,0" 
-                        Background="#7C3AED" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"/>
-                <Button x:Name="btn_copy_ids" Content="📋 Copy IDs" Height="30" Padding="10,0" Margin="0,0,6,0" 
-                        Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
-                <Button x:Name="btn_export_csv" Content="📊 Export CSV" Height="30" Padding="10,0" Margin="0,0,6,0" 
-                        Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
-                <Button x:Name="btn_refresh" Content="🔄 Refresh" Height="30" Padding="10,0" Margin="0,0,6,0" 
-                        Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
-                <Button x:Name="btn_close" Content="ปิด" Height="30" Padding="14,0" 
-                        Background="#E2E8F0" Foreground="#334155" BorderThickness="0" Cursor="Hand"/>
+                <Button x:Name="btn_copy_ids" Content="📋 Copy IDs" Style="{StaticResource NavBtnStyle}"
+                        Background="#F8FAFC" Foreground="#1E293B" BorderBrush="#CBD5E1" BorderThickness="1"
+                        ToolTip="คัดลอก Element IDs (พร้อมวางใน Revit Select by ID)"/>
+                <Button x:Name="btn_export_csv" Content="📊 Export CSV" Style="{StaticResource NavBtnStyle}"
+                        Background="#F8FAFC" Foreground="#1E293B" BorderBrush="#CBD5E1" BorderThickness="1"/>
+                <Button x:Name="btn_refresh" Content="🔄 Refresh" Style="{StaticResource NavBtnStyle}"
+                        Background="#F8FAFC" Foreground="#1E293B" BorderBrush="#CBD5E1" BorderThickness="1"/>
+                <Button x:Name="btn_close" Content="ปิด" Height="29" Padding="16,0" Margin="0"
+                        Background="#E2E8F0" Foreground="#334155" BorderThickness="0" FontWeight="Bold" Cursor="Hand"/>
             </StackPanel>
         </Grid>
     </Grid>

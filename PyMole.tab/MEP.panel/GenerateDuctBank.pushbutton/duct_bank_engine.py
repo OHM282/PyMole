@@ -2753,7 +2753,10 @@ def create_directshape_spacer(
 
     geom_list = List[DB.GeometryObject]()
     geom_list.Add(solid)
-    ds = DB.DirectShape.CreateElement(doc, DB.ElementId(DB.BuiltInCategory.OST_GenericModel))
+    sp_cat = DB.BuiltInCategory.OST_ElectricalEquipment
+    if not DB.DirectShape.IsValidCategoryId(DB.ElementId(sp_cat), doc):
+        sp_cat = DB.BuiltInCategory.OST_ConduitFitting
+    ds = DB.DirectShape.CreateElement(doc, DB.ElementId(sp_cat))
     ds.ApplicationId = "P13_DuctBank_Spacer"
     ds.ApplicationDataId = "Spacer"
     ds.SetShape(geom_list)
@@ -2928,7 +2931,7 @@ def build_runtime_cache(doc, cfg_cache, include_child_map=True):
     return cache
 
 
-def generate_duct_bank_for_duct(doc, duct, config_data, cfg_cache, runtime_cache, existing_child_ids=None):
+def generate_duct_bank_for_duct(doc, duct, config_data, cfg_cache, runtime_cache, existing_child_ids=None, spacers_only=False):
     report = {
         "duct_id": get_id_val(duct),
         "conduits": 0,
@@ -3020,7 +3023,17 @@ def generate_duct_bank_for_duct(doc, duct, config_data, cfg_cache, runtime_cache
         if k != "__user_comment__"
     )
 
-    report["purged"] = purge_children_by_ids(doc, old_ids)
+    purge_ids = old_ids
+    if spacers_only and old_ids:
+        purge_ids = []
+        for oid in old_ids:
+            oel = doc.GetElement(oid)
+            if oel is not None and oel.Category is not None:
+                cid_v = get_id_val(oel.Category.Id)
+                if cid_v in (int(DB.BuiltInCategory.OST_Conduit), int(DB.BuiltInCategory.OST_ConduitFitting)):
+                    continue
+            purge_ids.append(oid)
+    report["purged"] = purge_children_by_ids(doc, purge_ids)
 
     # 3. Expand Conduits (Grid / Layers / Coords) & Envelope Cover Check
     conduit_specs = expand_profile_conduits(config_data, w_mm, h_mm)
@@ -3040,67 +3053,68 @@ def generate_duct_bank_for_duct(doc, duct, config_data, cfg_cache, runtime_cache
             break
 
     # 4. Create Conduits (พร้อมยืด/ตัดปลายท่อให้เสมอผนังในบ่อ และคืนค่าพารามิเตอร์เดิมรายเลน!)
-    trim_mh = bool(spacer_settings.get("trim_conduits_to_manhole_wall", True))
-    mh0_faces = []
-    mh1_faces = []
-    if trim_mh:
-        mh0, mh1 = find_manholes_at_duct_ends(doc, duct, runtime_cache["manhole_bounds"])
-        if mh0 is not None:
-            mh0_faces = _extract_manhole_wall_faces(mh0)
-        if mh1 is not None:
-            mh1_faces = _extract_manhole_wall_faces(mh1)
+    if not spacers_only:
+        trim_mh = bool(spacer_settings.get("trim_conduits_to_manhole_wall", True))
+        mh0_faces = []
+        mh1_faces = []
+        if trim_mh:
+            mh0, mh1 = find_manholes_at_duct_ends(doc, duct, runtime_cache["manhole_bounds"])
+            if mh0 is not None:
+                mh0_faces = _extract_manhole_wall_faces(mh0)
+            if mh1 is not None:
+                mh1_faces = _extract_manhole_wall_faces(mh1)
 
-    ct_cache_local = {}
-    dia_warn_recorded = False
-    for idx_c, cs in enumerate(conduit_specs):
-        ov_name = cs.get("conduit_type_override")
-        ct_key = ov_name or u"__DEFAULT__"
-        if ct_key not in ct_cache_local:
-            ct_obj, warn_c = resolve_conduit_type(
-                runtime_cache["conduit_types"], config_data, system_code, systems_dict, override_name=ov_name
-            )
-            ct_cache_local[ct_key] = ct_obj
-            if warn_c:
-                report["warnings"].append(warn_c)
-        conduit_type = ct_cache_local[ct_key]
-        if not conduit_type:
-            report["errors"].append(u"ไม่พบ Conduit Type ในโปรเจกต์")
-            return report
+        ct_cache_local = {}
+        dia_warn_recorded = False
+        for idx_c, cs in enumerate(conduit_specs):
+            ov_name = cs.get("conduit_type_override")
+            ct_key = ov_name or u"__DEFAULT__"
+            if ct_key not in ct_cache_local:
+                ct_obj, warn_c = resolve_conduit_type(
+                    runtime_cache["conduit_types"], config_data, system_code, systems_dict, override_name=ov_name
+                )
+                ct_cache_local[ct_key] = ct_obj
+                if warn_c:
+                    report["warnings"].append(warn_c)
+            conduit_type = ct_cache_local[ct_key]
+            if not conduit_type:
+                report["errors"].append(u"ไม่พบ Conduit Type ในโปรเจกต์")
+                return report
 
-        offset = frame.get_local_to_world_offset(cs["u_mm"] * MM_TO_FEET, cs["local_y_mm"] * MM_TO_FEET)
-        c_start = p0 + offset
-        c_end = p1 + offset
+            offset = frame.get_local_to_world_offset(cs["u_mm"] * MM_TO_FEET, cs["local_y_mm"] * MM_TO_FEET)
+            c_start = p0 + offset
+            c_end = p1 + offset
 
-        # ยืด/ตัดปลายท่อให้เสมอผนังด้านในบ่อ Manhole พอดี
-        if mh0_faces:
-            new_cs = compute_conduit_end_flush_to_manhole_wall(c_start, -frame.tangent, mh0_faces)
-            if new_cs.DistanceTo(c_end) >= (100.0 * MM_TO_FEET):
-                c_start = new_cs
-        if mh1_faces:
-            new_ce = compute_conduit_end_flush_to_manhole_wall(c_end, frame.tangent, mh1_faces)
-            if c_start.DistanceTo(new_ce) >= (100.0 * MM_TO_FEET):
-                c_end = new_ce
+            # ยืด/ตัดปลายท่อให้เสมอผนังด้านในบ่อ Manhole พอดี
+            if mh0_faces:
+                new_cs = compute_conduit_end_flush_to_manhole_wall(c_start, -frame.tangent, mh0_faces)
+                if new_cs.DistanceTo(c_end) >= (100.0 * MM_TO_FEET):
+                    c_start = new_cs
+            if mh1_faces:
+                new_ce = compute_conduit_end_flush_to_manhole_wall(c_end, frame.tangent, mh1_faces)
+                if c_start.DistanceTo(new_ce) >= (100.0 * MM_TO_FEET):
+                    c_end = new_ce
 
-        try:
-            conduit = DB.Electrical.Conduit.Create(doc, conduit_type.Id, c_start, c_end, conduit_level_id)
-            dia_warn = set_conduit_diameter_verified(conduit, cs["dia_mm"], diameter_aliases)
-            if dia_warn and not dia_warn_recorded:
-                report["warnings"].append(dia_warn)
-                dia_warn_recorded = True
+            try:
+                conduit = DB.Electrical.Conduit.Create(doc, conduit_type.Id, c_start, c_end, conduit_level_id)
+                dia_warn = set_conduit_diameter_verified(conduit, cs["dia_mm"], diameter_aliases)
+                if dia_warn and not dia_warn_recorded:
+                    report["warnings"].append(dia_warn)
+                    dia_warn_recorded = True
 
-            lane_key = (int(round(cs["u_mm"] / 20.0)), int(round(cs["v_from_bottom_mm"] / 20.0)))
-            lane_old = old_snap["conduit_by_lane"].get(lane_key) or old_snap["conduit_common"]
-            c_params = merge_preserved_params(inherited_params, lane_old)
-            c_ucom = c_params.get("__user_comment__", (None, u""))[1] if "__user_comment__" in c_params else None
+                lane_key = (int(round(cs["u_mm"] / 20.0)), int(round(cs["v_from_bottom_mm"] / 20.0)))
+                lane_old = old_snap["conduit_by_lane"].get(lane_key) or old_snap["conduit_common"]
+                c_params = merge_preserved_params(inherited_params, lane_old)
+                c_ucom = c_params.get("__user_comment__", (None, u""))[1] if "__user_comment__" in c_params else None
 
-            tag_child_element(conduit, duct.UniqueId, config_type_name, user_comment=c_ucom)
-            apply_inherited_parameters(conduit, c_params)
-            if target_ws_id:
-                set_element_workset(conduit, target_ws_id)
-            report["conduits"] += 1
-            report["created_conduit_ids"].append(conduit.Id)
-        except Exception as ex_c:
-            report["warnings"].append(u"สร้าง Conduit #{} ล้มเหลว: {}".format(idx_c + 1, ex_c))
+                tag_child_element(conduit, duct.UniqueId, config_type_name, user_comment=c_ucom)
+                apply_inherited_parameters(conduit, c_params)
+                if target_ws_id:
+                    set_element_workset(conduit, target_ws_id)
+                report["conduits"] += 1
+                report["created_conduit_ids"].append(conduit.Id)
+            except Exception as ex_c:
+                report["warnings"].append(u"สร้าง Conduit #{} ล้มเหลว: {}".format(idx_c + 1, ex_c))
 
     # 5. Compute Spacer Spacing (รองรับ User UI Override เฉพาะระบบ / ทุกระบบ + System defaults!)
     pit_off_mm, bend_off_mm, max_sp_mm = resolve_spacer_spacing_rules(config_data, system_code, cfg_cache)

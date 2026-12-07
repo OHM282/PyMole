@@ -70,9 +70,9 @@ XAML = r"""
 <Window
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Manhole QA" Height="760" Width="1500" MinWidth="1350"
+    Title="PyMole MH Connection QA" Height="780" Width="1500" MinWidth="1350"
     WindowStartupLocation="CenterScreen"
-    Background="#F5F5F5" FontFamily="Segoe UI" FontSize="13">
+    Background="#F4F5F7" FontFamily="Segoe UI" FontSize="13">
 
     <Window.Resources>
         <Style TargetType="Button">
@@ -103,6 +103,26 @@ XAML = r"""
     </Window.Resources>
 
     <DockPanel Margin="16">
+        <Border DockPanel.Dock="Top" Background="#1B365D" CornerRadius="6" Padding="16,12" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="#0EA5E9" CornerRadius="3" Padding="7,2" Margin="0,0,10,0">
+                            <TextBlock Text="MH CONNECTION" Foreground="White" FontSize="11" FontWeight="Bold"/>
+                        </Border>
+                        <TextBlock Text="Manhole Conduit Connection QA &amp; Sync" Foreground="White" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="ตรวจสอบระยะการเชื่อมต่อท่อ Conduit เข้าบ่อพักไฟฟ้า (Main / Extra) และซิงค์ค่าพารามิเตอร์" Foreground="#CBD5E1" FontSize="11" Margin="0,3,0,0"/>
+                </StackPanel>
+                <Border Grid.Column="1" Background="#2C3E50" CornerRadius="4" Padding="10,5" VerticalAlignment="Center">
+                    <TextBlock Text="PyMole MEP Tools" Foreground="#E0E0E0" FontSize="11" FontWeight="SemiBold"/>
+                </Border>
+            </Grid>
+        </Border>
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12" Height="36">
             <TextBlock Text="Scope" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="#666"/>
             <ComboBox x:Name="CbScope" Width="125" Height="30" VerticalContentAlignment="Center" Margin="0,0,12,0">

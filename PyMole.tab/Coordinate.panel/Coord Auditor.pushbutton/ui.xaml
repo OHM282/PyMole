@@ -1,0 +1,278 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PyMole Coord Auditor — ตรวจพิกัด Shared Coordinates จากโฟลเดอร์"
+        Height="740" Width="1190" MinHeight="580" MinWidth="980"
+        WindowStartupLocation="CenterScreen"
+        Background="#F4F5F7" FontFamily="Segoe UI" FontSize="12">
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 0: HEADER -->
+        <Border Grid.Row="0" Background="#1B365D" CornerRadius="8" Padding="16,11" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="#2980B9" CornerRadius="4" Padding="7,2" Margin="0,0,8,0">
+                            <TextBlock Text="COORD AUDITOR" Foreground="White" FontSize="11" FontWeight="Bold"/>
+                        </Border>
+                        <TextBlock Text="ตรวจพิกัด Shared Coordinates ยกโฟลเดอร์" Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock x:Name="lbl_active_doc_info" Text="เลือกโฟลเดอร์ไฟล์ .rvt ที่ต้องการตรวจ แล้วกดปุ่มตรวจได้เลย"
+                               Foreground="#B0C4DE" FontSize="11" Margin="0,3,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="btn_toggle_settings" Content="⚙ ตั้งค่า / รันตอนกลางคืน" Height="28" Padding="11,0"
+                            Background="#24477A" Foreground="White" BorderBrush="#3B6998" BorderThickness="1" Cursor="Hand" FontSize="11.5"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 1: DIRECT 2-STEP ACTION BAR (MASTER + FOLDER PICKER + RUN) -->
+        <Border Grid.Row="1" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.05*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="1.55*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- STEP 1: MASTER FILE -->
+                <Border x:Name="box_master" Grid.Column="0" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                            <TextBlock Text="① ไฟล์ Master ต้นทางพิกัด (ตั้งครั้งเดียว)" FontSize="10.5" FontWeight="Bold" Foreground="#92400E"/>
+                            <TextBlock x:Name="lbl_master_summary" Text="ยังไม่ได้ตั้ง — เปิดไฟล์ Master แล้วกดปุ่มขวา"
+                                       FontSize="11.5" FontWeight="SemiBold" Foreground="#1E293B" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <Button x:Name="btn_set_master" Grid.Column="1" Content="📍 ใช้ไฟล์ที่เปิดอยู่" Height="28" Padding="10,0" Margin="8,0,0,0"
+                                Background="#1B365D" Foreground="White" BorderThickness="0" FontWeight="SemiBold" FontSize="11" Cursor="Hand"
+                                ToolTip="บันทึกค่าพิกัดจากไฟล์ Master ที่เปิดอยู่ใน Revit ตอนนี้เป็นค่าอ้างอิงหลัก"/>
+                    </Grid>
+                </Border>
+
+                <!-- STEP 2: DIRECT FOLDER PICKER (NO RANDOM CACHE!) -->
+                <Border Grid.Column="2" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="② เลือกโฟลเดอร์ไฟล์ .rvt ที่ต้องการตรวจ (หรือวาง Path แล้วกด Enter)"
+                                       FontSize="10.5" FontWeight="Bold" Foreground="#334155" VerticalAlignment="Center"/>
+                            <CheckBox x:Name="chk_include_subfolders" Grid.Column="1" Content="รวมโฟลเดอร์ย่อย" IsChecked="False"
+                                      FontSize="10.5" Foreground="#475569" VerticalAlignment="Center"
+                                      ToolTip="ติ๊กหากต้องการหาไฟล์ .rvt ในโฟลเดอร์ย่อยด้วย (ค่าเริ่มต้นปิดไว้เพื่อความเร็วสูงสุดบน Desktop Connector)"/>
+                        </Grid>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="txt_folder_path" Grid.Column="0" Height="26" Padding="6,3" VerticalContentAlignment="Center"
+                                     BorderBrush="#CBD5E1" Background="White" FontSize="11.5"
+                                     ToolTip="วาง Path โฟลเดอร์จาก Windows Explorer (เช่น C:\Users\...\DC\ACCDocs\...) แล้วกด Enter ได้เลย"/>
+                            <Button x:Name="btn_browse_folder" Grid.Column="1" Content="📁 เลือกโฟลเดอร์" Height="26" Padding="10,0" Margin="6,0,0,0"
+                                    Background="#1B365D" Foreground="White" BorderThickness="0" FontWeight="SemiBold" FontSize="11" Cursor="Hand"
+                                    ToolTip="เลือกโฟลเดอร์ที่เก็บไฟล์ .rvt (ล้างรายการเดิมแล้วโหลดเฉพาะไฟล์ในโฟลเดอร์นี้)"/>
+                            <Button x:Name="btn_add_folder" Grid.Column="2" Content="+ เพิ่มโฟลเดอร์" Height="26" Padding="8,0" Margin="4,0,0,0"
+                                    Background="White" Foreground="#1E293B" BorderBrush="#CBD5E1" BorderThickness="1" FontSize="11" Cursor="Hand"
+                                    ToolTip="เพิ่มไฟล์ .rvt จากอีกโฟลเดอร์ต่อท้ายรายการเดิม (ไม่ลบของเดิม)"/>
+                            <Button x:Name="btn_add_from_links" Grid.Column="3" Content="🔗 จากลิงก์" Height="26" Padding="8,0" Margin="4,0,0,0"
+                                    Background="White" Foreground="#1E293B" BorderBrush="#CBD5E1" BorderThickness="1" FontSize="11" Cursor="Hand"
+                                    ToolTip="เพิ่มรายชื่อไฟล์จาก Revit Links ในไฟล์ที่เปิดอยู่ (ดึง Cloud GUID ได้แม้ Link Unloaded)"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- STEP 3: RUN BUTTONS -->
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="btn_run_quick" Content="⚡ ตรวจไฟล์ที่เปิดอยู่" Height="44" Padding="12,0" Margin="0,0,7,0"
+                            Background="#2980B9" Foreground="White" BorderThickness="0" FontWeight="Bold" FontSize="11.5" Cursor="Hand"
+                            ToolTip="ตรวจไฟล์ที่เปิดอยู่ตอนนี้และ Revit Links ที่โหลดอยู่ทั้งหมดทันที (ใช้เวลา 1-2 วินาที)"/>
+                    <Button x:Name="btn_run_batch" Content="▶ ตรวจไฟล์ที่ติ๊ก" Height="44" Padding="16,0"
+                            Background="#16A34A" Foreground="White" BorderThickness="0" FontWeight="Bold" FontSize="13" Cursor="Hand"
+                            ToolTip="เปิดไฟล์ที่ติ๊กเลือกทีละไฟล์แบบพื้นหลัง (Detach + ปิด Worksets) แล้วตรวจพิกัดทั้งหมด"/>
+                    <Button x:Name="btn_stop" Content="⏹ หยุด" Height="44" Padding="14,0" Margin="6,0,0,0"
+                            Background="#DC2626" Foreground="White" BorderThickness="0" FontWeight="Bold" FontSize="12" Cursor="Hand" Visibility="Collapsed"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 2: COLLAPSIBLE ADVANCED SETTINGS PANEL (HIDDEN BY DEFAULT) -->
+        <Border x:Name="pnl_settings" Grid.Row="2" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10" Visibility="Collapsed">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left: Tolerances & Master Keyword -->
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="ตั้งค่าเกณฑ์การตรวจสอบ" FontWeight="Bold" FontSize="11.5" Foreground="#1B365D" Margin="0,0,0,6"/>
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="คำค้นชื่อ Master Link:" VerticalAlignment="Center" Margin="0,0,5,0" FontSize="11"/>
+                            <TextBox x:Name="txt_master_kw" Width="135" Height="23" Padding="4,2" Margin="0,0,12,4" VerticalContentAlignment="Center"/>
+                            <TextBlock Text="คลาดเคลื่อน (mm):" VerticalAlignment="Center" Margin="0,0,5,0" FontSize="11"/>
+                            <TextBox x:Name="txt_pos_tol" Width="50" Height="23" Padding="4,2" Margin="0,0,12,4" VerticalContentAlignment="Center"/>
+                            <TextBlock Text="มุม (°):" VerticalAlignment="Center" Margin="0,0,5,0" FontSize="11"/>
+                            <TextBox x:Name="txt_ang_tol" Width="55" Height="23" Padding="4,2" Margin="0,0,0,4" VerticalContentAlignment="Center"/>
+                        </WrapPanel>
+                        <WrapPanel Orientation="Horizontal">
+                            <CheckBox x:Name="chk_require_pin" Content="เตือนถ้า Master Link ไม่ได้ Pin" IsChecked="True" Margin="0,0,12,2" FontSize="11"/>
+                            <CheckBox x:Name="chk_sp_master" Content="ตรวจ Survey Point เทียบ Master" IsChecked="True" Margin="0,0,12,2" FontSize="11"/>
+                            <Button x:Name="btn_capture_zone" Content="📌 บันทึก Zone Baseline จากไฟล์ที่เปิดอยู่" Height="24" Padding="8,0" FontSize="11"
+                                    Background="White" BorderBrush="#94A3B8" BorderThickness="1" Cursor="Hand"/>
+                        </WrapPanel>
+                    </StackPanel>
+
+                    <!-- Right: Nightly Schedule & Webhook -->
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="ตั้งรันอัตโนมัติตอนกลางคืน &amp; แจ้งเตือน" FontWeight="Bold" FontSize="11.5" Foreground="#166534" Margin="0,0,0,6"/>
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <TextBlock Text="รันทุกคืนเวลา:" VerticalAlignment="Center" Margin="0,0,5,0" FontSize="11"/>
+                            <TextBox x:Name="txt_sched_time" Text="02:00" Width="55" Height="23" Padding="4,2" Margin="0,0,8,4" VerticalContentAlignment="Center"/>
+                            <TextBlock Text="Revit:" VerticalAlignment="Center" Margin="0,0,4,0" FontSize="11"/>
+                            <ComboBox x:Name="cmb_sched_revit" Width="65" Height="23" Margin="0,0,8,4" VerticalContentAlignment="Center"/>
+                            <Button x:Name="btn_setup_nightly" Content="🌙 ตั้งรันอัตโนมัติเลย" Height="24" Padding="10,0" Margin="0,0,6,4"
+                                    Background="#16A34A" Foreground="White" BorderThickness="0" FontWeight="Bold" FontSize="11" Cursor="Hand"/>
+                        </WrapPanel>
+                        <WrapPanel Orientation="Horizontal">
+                            <TextBlock Text="Webhook (Teams/Slack/Discord):" VerticalAlignment="Center" Margin="0,0,5,0" FontSize="11"/>
+                            <TextBox x:Name="txt_webhook_url" Width="195" Height="23" Padding="4,2" Margin="0,0,6,0" VerticalContentAlignment="Center"/>
+                            <Button x:Name="btn_save_settings" Content="💾 บันทึก" Height="24" Padding="10,0"
+                                    Background="#1B365D" Foreground="White" BorderThickness="0" FontWeight="SemiBold" FontSize="11" Cursor="Hand"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="btn_import_csv" Content="📥 นำเข้ารายชื่อไฟล์ (CSV / RBP)" Height="24" Padding="9,0" Margin="0,0,6,0" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" FontSize="11" Cursor="Hand"/>
+                    <Button x:Name="btn_export_team_csv" Content="📤 ส่งออกรายชื่อนี้เป็น CSV" Height="24" Padding="9,0" Margin="0,0,6,0" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" FontSize="11" Cursor="Hand"/>
+                    <Button x:Name="btn_change_registry" Content="📂 เปลี่ยนไฟล์ Registry กลาง" Height="24" Padding="9,0" Margin="0,0,6,0" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" FontSize="11" Cursor="Hand"/>
+                    <Button x:Name="btn_open_reports" Content="📁 เปิดโฟลเดอร์ Reports" Height="24" Padding="9,0" Margin="0,0,6,0" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" FontSize="11" Cursor="Hand"/>
+                    <Button x:Name="btn_remove_checked" Content="🗑 ลบเฉพาะแถวที่ติ๊ก" Height="24" Padding="9,0" Background="#FEF2F2" Foreground="#B91C1C" BorderBrush="#FECACA" BorderThickness="1" FontSize="11" Cursor="Hand"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 3: COMPACT FILTER + SELECTION STRIP -->
+        <Grid Grid.Row="3" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="220"/>
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="btn_flt_all" Content="ทั้งหมด (0)" Height="28" Padding="11,0" Margin="0,0,6,0"
+                        Background="#1B365D" Foreground="White" BorderThickness="0" FontWeight="Bold" FontSize="11.5" Cursor="Hand"/>
+                <Button x:Name="btn_flt_fail" Content="🚨 หลุด/เพี้ยน (0)" Height="28" Padding="11,0" Margin="0,0,6,0"
+                        Background="#FEF2F2" Foreground="#DC2626" BorderBrush="#FECACA" BorderThickness="1" FontWeight="Bold" FontSize="11.5" Cursor="Hand"/>
+                <Button x:Name="btn_flt_warn" Content="⚠️ เตือน (0)" Height="28" Padding="11,0" Margin="0,0,6,0"
+                        Background="#FFFBEB" Foreground="#D97706" BorderBrush="#FDE68A" BorderThickness="1" FontWeight="SemiBold" FontSize="11.5" Cursor="Hand"/>
+                <Button x:Name="btn_flt_pass" Content="✅ ปกติ (0)" Height="28" Padding="11,0" Margin="0,0,10,0"
+                        Background="#F0FDF4" Foreground="#16A34A" BorderBrush="#BBF7D0" BorderThickness="1" FontWeight="SemiBold" FontSize="11.5" Cursor="Hand"/>
+                <Button x:Name="btn_check_all" Content="☑ ติ๊กทั้งหมด" Height="26" Padding="8,0" Margin="0,0,4,0" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" FontSize="11" Cursor="Hand"/>
+                <Button x:Name="btn_uncheck_all" Content="☐ ไม่ติ๊ก" Height="26" Padding="8,0" Margin="0,0,4,0" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" FontSize="11" Cursor="Hand"/>
+                <Button x:Name="btn_clear_list" Content="🗑 ล้างรายการ" Height="26" Padding="8,0" Background="#FEF2F2" Foreground="#B91C1C" BorderBrush="#FECACA" BorderThickness="1" FontSize="11" Cursor="Hand"/>
+            </StackPanel>
+
+            <Grid Grid.Column="2">
+                <TextBox x:Name="txt_search" Height="28" Padding="7,4" VerticalContentAlignment="Center" BorderBrush="#CBD5E1" Background="White" FontSize="11.5"/>
+                <TextBlock x:Name="lbl_search_hint" Text="🔍 ค้นหาชื่อไฟล์ / โฟลเดอร์ / ปัญหา..." IsHitTestVisible="False"
+                           Foreground="#94A3B8" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
+            </Grid>
+        </Grid>
+
+        <!-- 4: SINGLE CLEAN LIVE TABLE -->
+        <Border Grid.Row="4" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="2" Margin="0,0,0,8">
+            <DataGrid x:Name="grid_models" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                      SelectionMode="Single" RowHeight="30" Background="White" BorderThickness="0"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F5F9" AlternatingRowBackground="#FAFBFC">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Width="34">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="สถานะ" Width="118">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Background="{Binding StatusBg}" CornerRadius="4" Padding="7,2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,0">
+                                    <TextBlock Text="{Binding StatusLabel}" Foreground="{Binding StatusFg}" FontWeight="Bold" FontSize="11"/>
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTextColumn Header="ชื่อไฟล์โมเดล" Binding="{Binding Name}" Width="235" IsReadOnly="True" FontWeight="SemiBold"/>
+                    <DataGridTextColumn Header="โฟลเดอร์ / ที่มา" Binding="{Binding FolderLabel}" Width="145" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="โซน" Binding="{Binding Zone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="75"/>
+                    <DataGridTextColumn Header="Master Link" Binding="{Binding MasterLinkText}" Width="118" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="ความคลาดเคลื่อน" Binding="{Binding DeviationText}" Width="130" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="คนแก้ล่าสุด" Binding="{Binding LastUser}" Width="88" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="รายละเอียด / อาการที่พบ" Binding="{Binding DetailSummary}" Width="*" IsReadOnly="True"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <!-- 5: SELECTED MODEL DETAIL STRIP -->
+        <Border Grid.Row="5" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,8">
+            <TextBlock x:Name="lbl_detail" Text="กดปุ่ม '📁 เลือกโฟลเดอร์' ด้านบนเพื่อเลือกโฟลเดอร์ไฟล์ .rvt ที่ต้องการตรวจ (หรือวาง Path ในช่องแล้วกด Enter)"
+                       FontSize="11" Foreground="#475569" TextTrimming="CharacterEllipsis"/>
+        </Border>
+
+        <!-- 6: FOOTER -->
+        <Grid Grid.Row="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="190"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="lbl_status" Grid.Column="0" Text="พร้อมใช้งาน — เลือกโฟลเดอร์ไฟล์ .rvt ที่ต้องการตรวจ" VerticalAlignment="Center" Foreground="#334155" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+            <ProgressBar x:Name="prog_bar" Grid.Column="2" Height="18" Minimum="0" Maximum="100" Value="0" Foreground="#16A34A" Background="#E2E8F0"/>
+            <StackPanel Grid.Column="4" Orientation="Horizontal">
+                <Button x:Name="btn_open_html" Content="🌐 เปิด Dashboard (HTML)" Height="30" Padding="12,0" Margin="0,0,6,0"
+                        Background="#1B365D" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"/>
+                <Button x:Name="btn_export_csv" Content="📊 Export Excel (CSV)" Height="30" Padding="11,0" Margin="0,0,6,0"
+                        Background="White" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
+                <Button x:Name="btn_close" Content="ปิด" Height="30" Padding="14,0"
+                        Background="#E2E8F0" Foreground="#334155" BorderThickness="0" Cursor="Hand"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="P13 Auto Chamber - Electrical Chamber Void, Depth &amp; SCD Sync"
+        Title="PyMole Auto Chamber - Electrical Chamber Void, Depth &amp; SCD Sync"
         Height="740" Width="1260" MinHeight="560" MinWidth="960"
         WindowStartupLocation="CenterScreen"
         Background="#F4F5F7" FontFamily="Segoe UI" FontSize="12">
