@@ -79,6 +79,21 @@ def copy_tree_overwrite(src_dir, dst_dir):
             shutil.copy2(src_file, dst_file)
 
 
+def remove_obsolete_buttons(src_tab, dst_tab):
+    """Remove old renamed/deleted .pushbutton folders from dst_tab that no longer exist in src_tab."""
+    if not os.path.isdir(src_tab) or not os.path.isdir(dst_tab):
+        return
+    for root, dirs, _ in os.walk(dst_tab):
+        for d in list(dirs):
+            if d.endswith(".pushbutton"):
+                dst_btn = os.path.join(root, d)
+                rel = os.path.relpath(dst_btn, dst_tab)
+                src_btn = os.path.join(src_tab, rel)
+                if not os.path.isdir(src_btn):
+                    shutil.rmtree(dst_btn, ignore_errors=True)
+                    dirs.remove(d)
+
+
 def update_via_zip(ext_dir):
     """Download latest main branch ZIP from GitHub and update ext_dir without requiring Git."""
     ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12
@@ -96,6 +111,10 @@ def update_via_zip(ext_dir):
             raise Exception("Downloaded ZIP archive is empty.")
         repo_root = os.path.join(extract_dir, entries[0])
         copy_tree_overwrite(repo_root, ext_dir)
+        remove_obsolete_buttons(
+            os.path.join(repo_root, "PyMole.tab"),
+            os.path.join(ext_dir, "PyMole.tab"),
+        )
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -116,7 +135,8 @@ def main():
                     u"Remote: {}\n\n"
                     u"ผลลัพธ์ (git pull):\n{}\n\n"
                     u"Latest commits:\n{}\n\n"
-                    u"ต้องการ Reload pyRevit ทันทีหรือไม่?"
+                    u"หมายเหตุ: หากมีการเปลี่ยนไอคอนหรือเพิ่ม/ลบปุ่ม แนะนำให้ปิดแล้วเปิด Revit ใหม่ (Restart Revit)\n"
+                    u"ต้องการ Reload pyRevit ตอนนี้เลยหรือไม่?"
                 ).format(remote_out, pull_out, log_out)
                 if forms.alert(msg, yes=True, no=True, title="Update PyMole"):
                     sessionmgr.load_session()
@@ -133,7 +153,8 @@ def main():
         msg = (
             u"ดาวน์โหลดและอัปเดต PyMole จาก GitHub เรียบร้อยแล้ว!\n"
             u"Source: {}\n\n"
-            u"ต้องการ Reload pyRevit ทันทีหรือไม่?"
+            u"หมายเหตุ: หากมีการเปลี่ยนไอคอนหรือเพิ่ม/ลบปุ่ม แนะนำให้ปิดแล้วเปิด Revit ใหม่ (Restart Revit)\n"
+            u"ต้องการ Reload pyRevit ตอนนี้เลยหรือไม่?"
         ).format(GITHUB_REPO_URL)
         if forms.alert(msg, yes=True, no=True, title="Update PyMole"):
             sessionmgr.load_session()
