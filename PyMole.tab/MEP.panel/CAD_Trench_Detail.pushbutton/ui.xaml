@@ -1,0 +1,295 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PyMole Trench Auto-Detail - CAD to Precast Detail Item Generator"
+        Height="860" Width="1300" MinHeight="660" MinWidth="1060"
+        WindowStartupLocation="CenterScreen"
+        Background="#F4F5F7" FontFamily="Segoe UI" FontSize="12">
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header Bar (PyMole Design System) -->
+        <Border Grid.Row="0" Background="#1B365D" CornerRadius="6" Padding="16,12" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="#0EA5E9" CornerRadius="3" Padding="8,2" Margin="0,0,10,0">
+                            <TextBlock Text="TRENCH DETAIL" Foreground="White" FontSize="11" FontWeight="Bold"/>
+                        </Border>
+                        <TextBlock Text="CAD to Trench Precast Detail Item Generator &amp; QA/QC"
+                                   Foreground="White" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="อ่าน .dwg/.dxf สร้าง Type ตามความยาว วาง Detail Item ใส่ Mark วาง Tag วาง Dimension และตรวจแจ้งเตือน/แก้ไขของเก่าที่ผิดจาก CAD"
+                               Foreground="#CBD5E1" FontSize="11" Margin="0,4,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Vertical" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Border Background="#2C3E50" CornerRadius="4" Padding="10,4" HorizontalAlignment="Right">
+                        <TextBlock Text="PyMole MEP Tools" Foreground="#E0E0E0" FontSize="11" FontWeight="SemiBold"/>
+                    </Border>
+                    <TextBlock x:Name="lbl_view_name" Text="View: -" Foreground="#94A3B8" FontSize="10" HorizontalAlignment="Right" Margin="0,3,2,0"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Step 1: CAD Source & Zone Filter -->
+        <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,9" Margin="0,0,0,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="120"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="210"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" Text="1. ไฟล์ CAD:" Foreground="#1E293B" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="txt_cad_path" Grid.Column="1" Height="28" Padding="6,4" VerticalContentAlignment="Center"
+                         BorderBrush="#CBD5E1" Background="#F8FAFC" ToolTip="เลือกไฟล์ .dwg หรือ .dxf"/>
+                <Button x:Name="btn_browse" Grid.Column="2" Content="Browse..." Height="28" Padding="12,0" Margin="6,0,0,0"
+                        Background="#FFFFFF" Foreground="#1E293B" BorderBrush="#CBD5E1" BorderThickness="1" FontWeight="SemiBold" Cursor="Hand"/>
+                <Button x:Name="btn_load_cad" Grid.Column="3" Content="Load CAD" Height="28" Padding="14,0" Margin="6,0,14,0"
+                        Background="#0EA5E9" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"/>
+
+                <TextBlock Grid.Column="4" Text="Layer:" Foreground="#475569" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <ComboBox x:Name="cmb_layer" Grid.Column="5" Height="28" VerticalContentAlignment="Center" Margin="0,0,12,0"/>
+
+                <TextBlock Grid.Column="6" Text="โซน / สี:" Foreground="#475569" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <ComboBox x:Name="cmb_zone" Grid.Column="7" Height="28" VerticalContentAlignment="Center"/>
+            </Grid>
+        </Border>
+
+        <!-- Step 2: Family Mapping, Tag & Dimension Options -->
+        <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,9" Margin="0,0,0,8">
+            <StackPanel>
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+                    <TextBlock Text="2. Family ผนังตรง:" Foreground="#1E293B" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+
+                    <TextBlock Text="100mm:" Foreground="#475569" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <ComboBox x:Name="cmb_fam_100" Width="170" Height="26" VerticalContentAlignment="Center" Margin="0,0,12,0"/>
+
+                    <TextBlock Text="200mm:" Foreground="#475569" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <ComboBox x:Name="cmb_fam_200" Width="170" Height="26" VerticalContentAlignment="Center" Margin="0,0,12,0"/>
+
+                    <TextBlock Text="150mm:" Foreground="#475569" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <ComboBox x:Name="cmb_fam_150" Width="150" Height="26" VerticalContentAlignment="Center" Margin="0,0,14,0"/>
+
+                    <TextBlock Text="เฉียง 100:" Foreground="#0284C7" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <ComboBox x:Name="cmb_fam_100_diag" Width="185" Height="26" VerticalContentAlignment="Center" Margin="0,0,10,0"
+                              ToolTip="Family สำหรับตัวเฉียง 45° หนา 100 มม. (เช่น Trench Precast 100 Conner)"/>
+
+                    <TextBlock Text="เฉียง 200:" Foreground="#0284C7" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <ComboBox x:Name="cmb_fam_200_diag" Width="185" Height="26" VerticalContentAlignment="Center"
+                              ToolTip="Family สำหรับตัวเฉียง 45° หนา 200 มม. (เช่น Trench Precast 200 Conner)"/>
+                </WrapPanel>
+
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+                    <TextBlock Text="ปัดความยาว (mm):" Foreground="#475569" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                    <ComboBox x:Name="cmb_round_step" Width="62" Height="26" VerticalContentAlignment="Center" IsEditable="True" SelectedIndex="0" Margin="0,0,14,0"
+                              ToolTip="1 = ปัดเฉพาะทศนิยม 0.xx เป็นจำนวนเต็มมิลลิเมตร (ค่าเริ่มต้น)">
+                        <ComboBoxItem Content="1"/>
+                        <ComboBoxItem Content="5"/>
+                        <ComboBoxItem Content="10"/>
+                        <ComboBoxItem Content="25"/>
+                        <ComboBoxItem Content="50"/>
+                    </ComboBox>
+
+                    <CheckBox x:Name="chk_set_mark" Content="ใส่ Mark ลง:" IsChecked="True"
+                              VerticalAlignment="Center" Foreground="#1E293B" FontWeight="SemiBold" Margin="0,0,5,0"/>
+                    <ComboBox x:Name="cmb_mark_param" Width="135" Height="26" IsEditable="True" VerticalContentAlignment="Center" Margin="0,0,14,0"/>
+
+                    <CheckBox x:Name="chk_place_tag" Content="วาง Tag:" IsChecked="True"
+                              VerticalAlignment="Center" Foreground="#1E293B" FontWeight="SemiBold" Margin="0,0,5,0"/>
+                    <ComboBox x:Name="cmb_tag_type" Width="215" Height="26" VerticalContentAlignment="Center" Margin="0,0,14,0"/>
+
+                    <CheckBox x:Name="chk_skip_existing" Content="ข้ามตัวที่ตรง CAD แล้ว (ไม่ซ้ำ)" IsChecked="True"
+                              VerticalAlignment="Center" Foreground="#16A34A" FontWeight="Bold"/>
+                </WrapPanel>
+
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <CheckBox x:Name="chk_place_dim" Content="วาง Dimension อัตโนมัติ:" IsChecked="True"
+                              VerticalAlignment="Center" Foreground="#1D4ED8" FontWeight="Bold" Margin="0,0,6,0"
+                              ToolTip="สร้างเส้น Dimension ต่อเนื่องตามแนวผนังเหมือนตัวอย่าง"/>
+                    <ComboBox x:Name="cmb_dim_type" Width="240" Height="26" VerticalContentAlignment="Center" Margin="0,0,10,0"/>
+
+                    <TextBlock Text="รูปแบบ Dim:" Foreground="#475569" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                    <ComboBox x:Name="cmb_dim_mode" Width="225" Height="26" VerticalContentAlignment="Center" SelectedIndex="0" Margin="0,0,14,0">
+                        <ComboBoxItem Content="Center-to-Center (ตามตัวอย่าง)"/>
+                        <ComboBoxItem Content="End-to-End (ความยาวแต่ละแผ่น)"/>
+                    </ComboBox>
+
+                    <TextBlock Text="ระยะห่าง Dim (mm):" Foreground="#475569" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                    <TextBox x:Name="txt_dim_offset" Text="550" Width="54" Height="26" Padding="4,2" VerticalContentAlignment="Center" BorderBrush="#CBD5E1"
+                             ToolTip="ระยะห่างเส้น Dimension จากกึ่งกลางผนัง (หน่วย มม.)"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Step 3: Alignment Controls -->
+        <Border Grid.Row="3" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,9" Margin="0,0,0,8">
+            <StackPanel>
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+                    <TextBlock Text="3. จัดตำแหน่ง (Align):" Foreground="#1E293B" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+
+                    <Button x:Name="btn_auto_align" Content="Auto-Align จากแผ่นที่มีในวิว" Height="28" Padding="11,0" Margin="0,0,6,0"
+                            Background="#0284C7" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"
+                            ToolTip="จับคู่รหัส Mark ของแผ่นที่วางไว้แล้วในวิวกับไฟล์ CAD เพื่อคำนวณพิกัดอัตโนมัติ"/>
+
+                    <Button x:Name="btn_pick_panel" Content="จิ้มแผ่นอ้างอิงในวิว" Height="28" Padding="11,0" Margin="0,0,10,0"
+                            Background="#2C3E50" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"
+                            ToolTip="คลิกเลือกแผ่น Trench Precast ที่วางไว้แล้วในวิว 1 แผ่น เพื่อใช้เป็นจุดอ้างอิง"/>
+
+                    <Border Width="1" Height="22" Background="#CBD5E1" Margin="0,0,10,0"/>
+
+                    <TextBlock Text="แผ่น CAD:" Foreground="#475569" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <ComboBox x:Name="cmb_ref_panel" Width="175" Height="28" IsEditable="True" VerticalContentAlignment="Center" Margin="0,0,5,0"/>
+
+                    <ComboBox x:Name="cmb_anchor_mode" Width="82" Height="28" VerticalContentAlignment="Center" SelectedIndex="0" Margin="0,0,5,0">
+                        <ComboBoxItem Content="Center"/>
+                        <ComboBoxItem Content="End 1"/>
+                        <ComboBoxItem Content="End 2"/>
+                    </ComboBox>
+
+                    <TextBlock Text="หมุน:" Foreground="#475569" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <ComboBox x:Name="cmb_rot_deg" Width="56" Height="28" VerticalContentAlignment="Center" SelectedIndex="0" Margin="0,0,6,0">
+                        <ComboBoxItem Content="0"/>
+                        <ComboBoxItem Content="90"/>
+                        <ComboBoxItem Content="180"/>
+                        <ComboBoxItem Content="270"/>
+                    </ComboBox>
+
+                    <Button x:Name="btn_pick_point" Content="จิ้มจุดใน Revit" Height="28" Padding="11,0" Margin="0,0,10,0"
+                            Background="#FFFFFF" Foreground="#0284C7" BorderBrush="#0284C7" BorderThickness="1.2" FontWeight="SemiBold" Cursor="Hand"/>
+
+                    <TextBlock Text="ΔX:" Foreground="#475569" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                    <TextBox x:Name="txt_nudge_x" Text="0" Width="46" Height="26" Padding="4,2" VerticalContentAlignment="Center" BorderBrush="#CBD5E1" Margin="0,0,5,0"/>
+                    <TextBlock Text="ΔY:" Foreground="#475569" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                    <TextBox x:Name="txt_nudge_y" Text="0" Width="46" Height="26" Padding="4,2" VerticalContentAlignment="Center" BorderBrush="#CBD5E1"/>
+                </WrapPanel>
+
+                <Border x:Name="align_banner" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="4" Padding="10,5">
+                    <TextBlock x:Name="lbl_align_status"
+                               Text="ยังไม่ได้จัดตำแหน่ง: กรุณาโหลดไฟล์ CAD แล้วกด Auto-Align หรือ จิ้มแผ่น/จุดอ้างอิงในวิว Revit"
+                               Foreground="#92400E" FontSize="11.5" FontWeight="SemiBold"/>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- KPI Summary Cards (5 Cards including Mismatch QA/QC) -->
+        <Grid Grid.Row="4" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="11,7">
+                <StackPanel>
+                    <TextBlock Text="CAD PANELS" FontSize="10" FontWeight="Bold" Foreground="#64748B"/>
+                    <TextBlock x:Name="lbl_kpi_total" Text="0" FontSize="20" FontWeight="Bold" Foreground="#1E293B"/>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Background="#F0F9FF" BorderBrush="#BAE6FD" BorderThickness="1" CornerRadius="6" Padding="11,7">
+                <StackPanel>
+                    <TextBlock Text="CHECKED (สร้าง/แก้)" FontSize="10" FontWeight="Bold" Foreground="#0284C7"/>
+                    <TextBlock x:Name="lbl_kpi_new" Text="0" FontSize="20" FontWeight="Bold" Foreground="#0284C7"/>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="4" Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="11,7">
+                <StackPanel>
+                    <TextBlock Text="OK (ตรง CAD - ข้าม)" FontSize="10" FontWeight="Bold" Foreground="#16A34A"/>
+                    <TextBlock x:Name="lbl_kpi_skip" Text="0" FontSize="20" FontWeight="Bold" Foreground="#16A34A"/>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="6" Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="11,7">
+                <StackPanel>
+                    <TextBlock Text="MISMATCH (ของเก่าผิด!)" FontSize="10" FontWeight="Bold" Foreground="#DC2626"/>
+                    <TextBlock x:Name="lbl_kpi_mismatch" Text="0" FontSize="20" FontWeight="Bold" Foreground="#DC2626"/>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="8" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="6" Padding="11,7">
+                <StackPanel>
+                    <TextBlock Text="NEW TYPES TO CREATE" FontSize="10" FontWeight="Bold" Foreground="#D97706"/>
+                    <TextBlock x:Name="lbl_kpi_types" Text="0" FontSize="20" FontWeight="Bold" Foreground="#D97706"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Panel Preview & QA/QC DataGrid -->
+        <DataGrid x:Name="dg_panels" Grid.Row="5" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1"
+                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F1F5F9"
+                  RowHeight="26" HeadersVisibility="Column" AlternationCount="2" AlternatingRowBackground="#F8FAFC"
+                  SelectionMode="Extended">
+            <DataGrid.Columns>
+                <DataGridCheckBoxColumn Header="ทำ" Binding="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="44"/>
+                <DataGridTextColumn Header="Mark (จาก CAD)" Binding="{Binding Mark}" IsReadOnly="True" Width="180"/>
+                <DataGridTextColumn Header="Zone / Color" Binding="{Binding ZoneLabel}" IsReadOnly="True" Width="155"/>
+                <DataGridTextColumn Header="W" Binding="{Binding WidthMm}" IsReadOnly="True" Width="46"/>
+                <DataGridTextColumn Header="CAD L" Binding="{Binding CadLengthStr}" IsReadOnly="True" Width="70"/>
+                <DataGridTextColumn Header="Type L" Binding="{Binding RoundedLength}" IsReadOnly="True" Width="64"/>
+                <DataGridTextColumn Header="Angle" Binding="{Binding AngleStr}" IsReadOnly="True" Width="60"/>
+                <DataGridTextColumn Header="Target Family" Binding="{Binding TargetFamily}" IsReadOnly="True" Width="160"/>
+                <DataGridTextColumn Header="Status / QA Check" Binding="{Binding StatusText}" IsReadOnly="True" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Footer Action Bar -->
+        <Grid Grid.Row="6" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="btn_sel_new" Content="เลือกเฉพาะตัวใหม่" Height="32" Padding="10,0" Margin="0,0,5,0"
+                        Background="#FFFFFF" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
+                <Button x:Name="btn_sel_mismatch" Content="เลือกเฉพาะตัวที่ผิด" Height="32" Padding="10,0" Margin="0,0,5,0"
+                        Background="#FEF2F2" Foreground="#DC2626" BorderBrush="#FCA5A5" BorderThickness="1" FontWeight="SemiBold" Cursor="Hand"
+                        ToolTip="ติ๊กเลือกเฉพาะแผ่นเก่าในวิวที่ไม่ตรงกับ CAD เพื่อกดแก้ไขอัตโนมัติ"/>
+                <Button x:Name="btn_sel_none" Content="ยกเลิกทั้งหมด" Height="32" Padding="10,0" Margin="0,0,5,0"
+                        Background="#FFFFFF" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
+                <Button x:Name="btn_zoom_sel" Content="ซูมดูตัวที่เลือก" Height="32" Padding="10,0" Margin="0,0,5,0"
+                        Background="#FFFFFF" Foreground="#0284C7" BorderBrush="#7DD3FC" BorderThickness="1" FontWeight="SemiBold" Cursor="Hand"
+                        ToolTip="ซูมไปดูแผ่นเก่าของแถวที่ไฮไลต์ในวิว Revit"/>
+                <Button x:Name="btn_refresh" Content="รีเฟรชเช็กซ้ำ" Height="32" Padding="10,0"
+                        Background="#FFFFFF" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" Cursor="Hand"/>
+            </StackPanel>
+
+            <TextBlock x:Name="lbl_footer_msg" Grid.Column="1" Text="พร้อมทำงาน" Foreground="#64748B" FontSize="11.5"
+                       VerticalAlignment="Center" Margin="12,0,12,0" TextTrimming="CharacterEllipsis"/>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <Button x:Name="btn_place" Content="สร้าง / แก้ไขที่เลือก" Height="34" Padding="18,0" Margin="0,0,8,0"
+                        Background="#0EA5E9" Foreground="White" BorderThickness="0" FontSize="13" FontWeight="Bold" Cursor="Hand"/>
+                <Button x:Name="btn_close" Content="ปิด" Height="34" Padding="14,0"
+                        Background="#FFFFFF" Foreground="#334155" BorderBrush="#CBD5E1" BorderThickness="1" FontWeight="SemiBold" Cursor="Hand"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

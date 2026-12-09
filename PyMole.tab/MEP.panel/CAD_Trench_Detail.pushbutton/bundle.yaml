@@ -1,0 +1,28 @@
+title: "Trench\nDetail"
+
+tooltip: |
+  🇬🇧 [EN] Trench Auto-Detail - CAD to Precast Detail Item Generator
+  Automatically reads precast trench wall panels from AutoCAD .dwg/.dxf files and places Revit Detail Items in seconds.
+  Key Features:
+  • Reads .dwg (via AutoCAD Core Console, cached) or .dxf directly without needing to link CAD into Revit.
+  • Detects wall thickness automatically (100mm -> Trench Precast 100, 200mm -> Trench Precast 200, customizable).
+  • Rounds fractional mm (0.xx -> nearest 1mm by default, or optional 5/10mm step) and only duplicates missing length Family Types.
+  • Smart Alignment: Auto-Align from existing placed panels in view, Pick Sample Panel, or Pick Reference Point.
+  • Duplicate Protection: Automatically skips panels that already exist in the active view (by Mark or position).
+  • Populates panel Mark (FCNT...) from CAD MTEXT and places Detail Item Tags automatically.
+
+  🇹🇭 [TH] Trench Auto-Detail - สร้าง Detail Item ผนัง Trench Precast อัตโนมัติจากไฟล์ CAD
+  ฟังก์ชันหลัก:
+  • อ่านไฟล์ .dwg หรือ .dxf โดยตรง (ไม่ต้อง Link CAD เข้า Revit) พร้อมแคชไฟล์ให้เปิดซ้ำได้ทันที
+  • แยกความหนาผนังอัตโนมัติ (100 มม. -> Trench Precast 100 / 200 มม. -> Trench Precast 200) และปรับเลือกในหน้าต่าง UI ได้
+  • ปัดเศษเฉพาะทศนิยม 0.xx เป็นจำนวนเต็มมิลลิเมตร (ค่าเริ่มต้น 1 มม. หรือเลือกปรับได้) และ Duplicate Type ใหม่เฉพาะความยาวที่ยังไม่มีในโปรเจกต์
+  • จัดตำแหน่งง่าย 3 แบบ: Auto-Align จากแผ่นที่วางไว้แล้วในวิว / จิ้มแผ่นอ้างอิง / จิ้มจุดอ้างอิงในวิว
+  • ระบบกันซ้ำ: ข้ามชิ้นงานที่มีอยู่แล้วในวิวอัตโนมัติ (เช็กทั้งรหัส Mark และตำแหน่ง)
+  • กรอกรหัส Mark (FCNT...) จาก CAD ลง Parameter และวาง Detail Item Tag ให้อัตโนมัติ
+
+author: "OHM282"
+description: "CAD to Trench Precast Detail Item Generator with Auto-Type, Auto-Mark, Auto-Tag & Duplicate Protection."
+
+engine:
+  persistent: true
+  full_frame: true

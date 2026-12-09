@@ -4,5 +4,6 @@ title:
 layout:
   - Auto_Chamber
   - GenerateDuctBank
+  - CAD_Trench_Detail
   - MH Connection
   - Drainage_CHK
