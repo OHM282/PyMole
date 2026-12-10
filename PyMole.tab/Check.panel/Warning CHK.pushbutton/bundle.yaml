@@ -21,4 +21,8 @@ tooltip: |
   • กรองและค้นหาตาม Category, Workset, Level หรือประเภท Warning พร้อมส่งออกรายงาน CSV (UTF-8) เพื่อใช้ประชุม QA/QC
 
 author: "OHM282"
-description: "Revit Warnings Inspector & 1-Click Auto-Fixer with CSV export. / เครื่องมือตรวจสอบและแก้ไข Revit Warnings อัตโนมัติ"
+description: "Safe Revit Warnings Inspector & Assisted Fix Suite with CSV export. / เครื่องมือตรวจสอบและช่วยแก้ Revit Warnings อย่างปลอดภัย"
+
+engine:
+  persistent: true
+  full_frame: true

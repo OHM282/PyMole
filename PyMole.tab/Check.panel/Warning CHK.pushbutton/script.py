@@ -19,13 +19,15 @@ from __future__ import print_function, unicode_literals
 
 __title__ = "Warning\nCHK"
 __doc__ = "Safe Revit Warnings Inspector, Safety Auditor, and Assisted Fix Suite."
-__author__ = "Permpong Taweekun (PyMole)"
+__author__ = "OHM282"
+__persistentengine__ = True
 
 import os
 import sys
 import re
 import csv
 import math
+import codecs
 import traceback
 import clr
 import System
@@ -38,20 +40,84 @@ except NameError:
 clr.AddReference('PresentationFramework')
 clr.AddReference('PresentationCore')
 clr.AddReference('WindowsBase')
+clr.AddReference('System.Windows.Forms')
 
-from System.Windows import Clipboard
+from System.Windows import Clipboard, MessageBox, MessageBoxButton, MessageBoxImage, MessageBoxResult
 import System.Windows
 WpfVisibility = System.Windows.Visibility
 
+from System.Windows.Interop import WindowInteropHelper
+from System.Windows.Markup import XamlReader
 from System.Windows.Media import Brushes, BrushConverter
+from System.Windows.Forms import SaveFileDialog, DialogResult
 from System.Collections.Generic import List
 from Autodesk.Revit.DB import *
 from Autodesk.Revit.UI import ExternalEvent, IExternalEventHandler
-from pyrevit import revit, DB, UI, forms, script
+from pyrevit import revit, DB, UI, script
 
-doc = revit.doc
-uidoc = revit.uidoc
 OPEN_WARNING_CHK = []
+
+
+def _get_live_uidoc():
+    """Always retrieve fresh ActiveUIDocument safe for persistent IronPython engines."""
+    try:
+        uiapp = __revit__
+        if uiapp and uiapp.ActiveUIDocument:
+            return uiapp.ActiveUIDocument
+    except Exception:
+        pass
+    try:
+        return revit.uidoc
+    except Exception:
+        return None
+
+
+def _show_info(msg, title=u"Warning CHK"):
+    """Native Win32 MessageBox — 100% safe inside modeless WPF and ExternalEvent callbacks."""
+    try:
+        MessageBox.Show(unicode(msg), unicode(title), MessageBoxButton.OK, MessageBoxImage.Information)
+    except Exception:
+        pass
+
+
+def _show_error(msg, title=u"Warning CHK Error"):
+    try:
+        MessageBox.Show(unicode(msg), unicode(title), MessageBoxButton.OK, MessageBoxImage.Error)
+    except Exception:
+        pass
+
+
+def _show_confirm(msg, title=u"Warning CHK"):
+    try:
+        res = MessageBox.Show(unicode(msg), unicode(title), MessageBoxButton.YesNo, MessageBoxImage.Question)
+        return res == MessageBoxResult.Yes
+    except Exception:
+        return False
+
+
+def _save_csv_path(default_name=u"Revit_Warnings_Safety_Report.csv"):
+    try:
+        dlg = SaveFileDialog()
+        dlg.Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*"
+        dlg.DefaultExt = "csv"
+        dlg.FileName = default_name
+        if dlg.ShowDialog() == DialogResult.OK:
+            return dlg.FileName
+    except Exception:
+        pass
+    return None
+
+
+def _set_window_owner(wpf_window, owner_hwnd=None):
+    try:
+        if owner_hwnd:
+            WindowInteropHelper(wpf_window).Owner = owner_hwnd
+            return
+        u = _get_live_uidoc()
+        if u and u.Application:
+            WindowInteropHelper(wpf_window).Owner = u.Application.MainWindowHandle
+    except Exception:
+        pass
 
 
 class WarningChkActionHandler(IExternalEventHandler):
@@ -65,7 +131,7 @@ class WarningChkActionHandler(IExternalEventHandler):
             if self.action:
                 self.action(ui_application)
         except Exception:
-            forms.alert(traceback.format_exc(), title="Warning CHK")
+            _show_error(traceback.format_exc(), title=u"Warning CHK Error")
         finally:
             self.action = None
 
@@ -1146,9 +1212,22 @@ class DuplicatePreviewItem(object):
         return [d["eid"] for d in self._deletes]
 
 
-class DuplicateFixPreviewDialog(forms.WPFWindow):
-    def __init__(self, preview_items):
-        forms.WPFWindow.__init__(self, DUP_PREVIEW_XAML, literal_string=True)
+class DuplicateFixPreviewDialog(object):
+    def __init__(self, preview_items, owner_hwnd=None):
+        self.window = XamlReader.Parse(DUP_PREVIEW_XAML)
+        _set_window_owner(self.window, owner_hwnd)
+        w = self.window
+        self.lbl_dup_subtitle = w.FindName("lbl_dup_subtitle")
+        self.cmb_ws_priority = w.FindName("cmb_ws_priority")
+        self.btn_apply_ws_rule = w.FindName("btn_apply_ws_rule")
+        self.btn_dup_sel_safe = w.FindName("btn_dup_sel_safe")
+        self.btn_dup_swap = w.FindName("btn_dup_swap")
+        self.btn_dup_none = w.FindName("btn_dup_none")
+        self.grid_preview = w.FindName("grid_preview")
+        self.lbl_dup_footer = w.FindName("lbl_dup_footer")
+        self.btn_dup_cancel = w.FindName("btn_dup_cancel")
+        self.btn_dup_confirm = w.FindName("btn_dup_confirm")
+
         self.items = preview_items
         self.confirmed = False
         self.selected_delete_ids = []
@@ -1195,6 +1274,9 @@ class DuplicateFixPreviewDialog(forms.WPFWindow):
         self.btn_dup_confirm.Click += self.on_confirm
         self._update_footer()
 
+    def ShowDialog(self):
+        return self.window.ShowDialog()
+
     def _update_footer(self):
         checked = [x for x in self.items if x.IsChecked and x.CanFix]
         del_total = sum(len(x.get_delete_ids()) for x in checked)
@@ -1218,11 +1300,11 @@ class DuplicateFixPreviewDialog(forms.WPFWindow):
                     safe_now += 1
         self.grid_preview.Items.Refresh()
         self._update_footer()
-        forms.alert(
+        _show_info(
             u"ใช้กฎเก็บ Workset '{0}' เรียบร้อยแล้ว!\n\n"
             u"• จัดเรียงคู่ต่าง Workset จำนวน {1} จุด\n"
             u"• ผ่านตรวจ Safe (ไม่มี Tag/Pin/ขนาดต่างกัน) และติ๊กเลือกให้ทันที {2} จุด".format(ws, applied, safe_now),
-            title="Workset Priority Rule"
+            title=u"Workset Priority Rule"
         )
 
     def on_sel_safe(self, sender, args):
@@ -1240,7 +1322,7 @@ class DuplicateFixPreviewDialog(forms.WPFWindow):
     def on_swap(self, sender, args):
         sel = list(self.grid_preview.SelectedItems or [])
         if not sel:
-            forms.alert(u"กรุณาคลิกเลือกแถวที่ต้องการสลับ Keep ↔ Delete ก่อนครับ", title="Warning CHK")
+            _show_info(u"กรุณาคลิกเลือกแถวที่ต้องการสลับ Keep ↔ Delete ก่อนครับ")
             return
         for x in sel:
             x.swap_keep_delete()
@@ -1249,20 +1331,20 @@ class DuplicateFixPreviewDialog(forms.WPFWindow):
 
     def on_cancel(self, sender, args):
         self.confirmed = False
-        self.Close()
+        self.window.Close()
 
     def on_confirm(self, sender, args):
         checked = [x for x in self.items if x.IsChecked and x.CanFix]
         if not checked:
-            forms.alert(u"ยังไม่ได้ติ๊กเลือกรายการใดสำหรับลบครับ", title="Warning CHK")
+            _show_info(u"ยังไม่ได้ติ๊กเลือกรายการใดสำหรับลบครับ")
             return
 
         risky = [x for x in checked if not x.IsSafe]
         if risky:
-            ok = forms.alert(
+            ok = _show_confirm(
                 u"คุณติ๊กเลือกรายการที่มีข้อควรระวัง (Review) รวมอยู่ด้วย {0} จุด\n"
                 u"ยืนยันว่าได้ตรวจสอบแล้วและต้องการลบจริงหรือไม่?".format(len(risky)),
-                title="ยืนยันการลบรายการ Review", yes=True, no=True
+                title=u"ยืนยันการลบรายการ Review"
             )
             if not ok:
                 return
@@ -1278,7 +1360,7 @@ class DuplicateFixPreviewDialog(forms.WPFWindow):
 
         self.selected_delete_ids = ids
         self.confirmed = True
-        self.Close()
+        self.window.Close()
 
 
 # ---------------------------------------------------------------------------
@@ -1404,9 +1486,19 @@ class OffAxisPreviewItem(object):
             self.StatusFg = BRUSH_BADGE_REVIEW_FG
 
 
-class OffAxisFixPreviewDialog(forms.WPFWindow):
-    def __init__(self, items):
-        forms.WPFWindow.__init__(self, OFFAXIS_PREVIEW_XAML, literal_string=True)
+class OffAxisFixPreviewDialog(object):
+    def __init__(self, items, owner_hwnd=None):
+        self.window = XamlReader.Parse(OFFAXIS_PREVIEW_XAML)
+        _set_window_owner(self.window, owner_hwnd)
+        w = self.window
+        self.lbl_oa_sub = w.FindName("lbl_oa_sub")
+        self.grid_offaxis = w.FindName("grid_offaxis")
+        self.btn_oa_safe = w.FindName("btn_oa_safe")
+        self.btn_oa_none = w.FindName("btn_oa_none")
+        self.lbl_oa_footer = w.FindName("lbl_oa_footer")
+        self.btn_oa_cancel = w.FindName("btn_oa_cancel")
+        self.btn_oa_confirm = w.FindName("btn_oa_confirm")
+
         self.items = items
         self.confirmed = False
         self.selected_items = []
@@ -1433,6 +1525,9 @@ class OffAxisFixPreviewDialog(forms.WPFWindow):
         self.btn_oa_confirm.Click += self.on_confirm
         self._update_footer()
 
+    def ShowDialog(self):
+        return self.window.ShowDialog()
+
     def _update_footer(self):
         chosen = [x for x in self.items if x.IsChecked and x.CanFix]
         self.lbl_oa_footer.Text = u"พร้อมดึงตรง: {0} ชิ้น — สามารถ Undo (Ctrl+Z) ใน Revit ได้ทันที".format(len(chosen))
@@ -1451,16 +1546,16 @@ class OffAxisFixPreviewDialog(forms.WPFWindow):
 
     def on_cancel(self, sender, args):
         self.confirmed = False
-        self.Close()
+        self.window.Close()
 
     def on_confirm(self, sender, args):
         chosen = [x for x in self.items if x.IsChecked and x.CanFix]
         if not chosen:
-            forms.alert(u"ยังไม่ได้ติ๊กเลือกรายการที่จะดึงตรงครับ", title="Warning CHK")
+            _show_info(u"ยังไม่ได้ติ๊กเลือกรายการที่จะดึงตรงครับ")
             return
         self.selected_items = chosen
         self.confirmed = True
-        self.Close()
+        self.window.Close()
 
 
 # ---------------------------------------------------------------------------
@@ -1577,9 +1672,20 @@ class MarkPreviewItem(object):
             self.Note = self.BaseNote
 
 
-class MarkFixPreviewDialog(forms.WPFWindow):
-    def __init__(self, items, skipped_type_marks):
-        forms.WPFWindow.__init__(self, MARK_PREVIEW_XAML, literal_string=True)
+class MarkFixPreviewDialog(object):
+    def __init__(self, items, skipped_type_marks, owner_hwnd=None):
+        self.window = XamlReader.Parse(MARK_PREVIEW_XAML)
+        _set_window_owner(self.window, owner_hwnd)
+        w = self.window
+        self.lbl_mark_sub = w.FindName("lbl_mark_sub")
+        self.grid_marks = w.FindName("grid_marks")
+        self.btn_mode_suffix = w.FindName("btn_mode_suffix")
+        self.btn_mode_clear = w.FindName("btn_mode_clear")
+        self.btn_mark_all = w.FindName("btn_mark_all")
+        self.btn_mark_none = w.FindName("btn_mark_none")
+        self.btn_mark_cancel = w.FindName("btn_mark_cancel")
+        self.btn_mark_confirm = w.FindName("btn_mark_confirm")
+
         self.items = items
         self.confirmed = False
         self.selected_changes = []
@@ -1595,6 +1701,9 @@ class MarkFixPreviewDialog(forms.WPFWindow):
         self.btn_mark_none.Click += self.on_none
         self.btn_mark_cancel.Click += self.on_cancel
         self.btn_mark_confirm.Click += self.on_confirm
+
+    def ShowDialog(self):
+        return self.window.ShowDialog()
 
     def _switch_mode(self, mode):
         for x in self.items:
@@ -1623,16 +1732,16 @@ class MarkFixPreviewDialog(forms.WPFWindow):
 
     def on_cancel(self, sender, args):
         self.confirmed = False
-        self.Close()
+        self.window.Close()
 
     def on_confirm(self, sender, args):
         chosen = [x for x in self.items if x.IsChecked and x.CanEdit]
         if not chosen:
-            forms.alert(u"ยังไม่ได้เลือกรายการที่จะแก้ไขครับ", title="Warning CHK")
+            _show_info(u"ยังไม่ได้เลือกรายการที่จะแก้ไขครับ")
             return
         self.selected_changes = chosen
         self.confirmed = True
-        self.Close()
+        self.window.Close()
 
 
 # ---------------------------------------------------------------------------
@@ -1743,9 +1852,17 @@ class MepSystemItem(object):
             self.Recommendation = u"⚪ ไม่มี Warning Disconnect (ไม่จำเป็นต้องปิด)"
 
 
-class MepCalcManagerDialog(forms.WPFWindow):
-    def __init__(self, sys_items):
-        forms.WPFWindow.__init__(self, MEP_CALC_XAML, literal_string=True)
+class MepCalcManagerDialog(object):
+    def __init__(self, sys_items, owner_hwnd=None):
+        self.window = XamlReader.Parse(MEP_CALC_XAML)
+        _set_window_owner(self.window, owner_hwnd)
+        w = self.window
+        self.grid_mep = w.FindName("grid_mep")
+        self.btn_mep_warn_only = w.FindName("btn_mep_warn_only")
+        self.btn_mep_none = w.FindName("btn_mep_none")
+        self.btn_mep_cancel = w.FindName("btn_mep_cancel")
+        self.btn_mep_confirm = w.FindName("btn_mep_confirm")
+
         self.items = sys_items
         self.confirmed = False
         self.selected_systems = []
@@ -1755,6 +1872,9 @@ class MepCalcManagerDialog(forms.WPFWindow):
         self.btn_mep_none.Click += self.on_select_none
         self.btn_mep_cancel.Click += self.on_cancel
         self.btn_mep_confirm.Click += self.on_confirm
+
+    def ShowDialog(self):
+        return self.window.ShowDialog()
 
     def on_select_warn_only(self, sender, args):
         for x in self.items:
@@ -1768,101 +1888,134 @@ class MepCalcManagerDialog(forms.WPFWindow):
 
     def on_cancel(self, sender, args):
         self.confirmed = False
-        self.Close()
+        self.window.Close()
 
     def on_confirm(self, sender, args):
         chosen = [x for x in self.items if x.IsChecked and x.CanDisable]
         if not chosen:
-            forms.alert(u"ยังไม่ได้ติ๊กเลือกระบบท่อที่ต้องการปิด Calculations ครับ", title="Warning CHK")
+            _show_info(u"ยังไม่ได้ติ๊กเลือกระบบท่อที่ต้องการปิด Calculations ครับ")
             return
         self.selected_systems = chosen
         self.confirmed = True
-        self.Close()
+        self.window.Close()
 
 
 # ---------------------------------------------------------------------------
-# Main Modeless Window
+# Main Modeless Window (Pure XamlReader + Persistent Engine — Crash-Proof!)
 # ---------------------------------------------------------------------------
-class WarningChkWindow(forms.WPFWindow):
-    """Modeless WPF Window for Safe Warning Inspection & Assisted Fix Suite."""
-    def __init__(self, xaml_file_name):
-        forms.WPFWindow.__init__(self, xaml_file_name)
-
+class WarningChkWindow(object):
+    """Modeless WPF Window Controller for Safe Warning Inspection & Assisted Fix Suite."""
+    def __init__(self, document, ui_document, xaml_file_name):
+        self.doc = document
+        self.uidoc = ui_document
         self.all_rows = []
         self.current_filter = "ALL"
+
+        with codecs.open(xaml_file_name, "r", "utf-8") as f:
+            xaml_text = f.read()
+        self.window = XamlReader.Parse(xaml_text)
 
         self.revit_handler = WarningChkActionHandler()
         self.revit_handler.owner = self
         self.revit_event = ExternalEvent.Create(self.revit_handler)
 
-        self.Closed += self.on_window_closed
+        self._bind_controls()
+        self._wire_events()
 
-        # Selection Helpers
-        if hasattr(self, 'btn_check_safe'):
+        try:
+            self.owner_hwnd = ui_document.Application.MainWindowHandle if (ui_document and ui_document.Application) else None
+            _set_window_owner(self.window, self.owner_hwnd)
+        except Exception:
+            self.owner_hwnd = None
+
+        self.window.Closed += self.on_window_closed
+        self.load_data(self.doc)
+
+    def _bind_controls(self):
+        w = self.window
+        control_names = [
+            'lbl_kpi_total', 'lbl_kpi_total_sub',
+            'lbl_kpi_duplicates', 'lbl_kpi_dup_sub',
+            'lbl_kpi_assisted', 'lbl_kpi_assisted_sub',
+            'lbl_kpi_autofix', 'lbl_kpi_autofix_sub',
+            'banner_status', 'banner_icon', 'banner_title', 'banner_desc',
+            'txt_search', 'lbl_search_hint', 'lbl_grid_count',
+            'btn_check_safe', 'btn_check_selected', 'btn_check_all', 'btn_uncheck_all',
+            'btn_filter_all', 'btn_filter_safe', 'btn_filter_duplicates', 'btn_filter_offaxis',
+            'btn_filter_ghost_join', 'btn_filter_duplicate_val', 'btn_filter_mep',
+            'btn_filter_cad', 'btn_filter_other',
+            'grid_warnings',
+            'panel_inspector', 'inspector_badge', 'lbl_inspector_tag',
+            'lbl_inspector_title', 'lbl_inspector_detail', 'lbl_selection_summary',
+            'btn_fix_duplicates', 'btn_fix_offaxis', 'btn_fix_ghost_join',
+            'btn_fix_duplicate_marks', 'btn_fix_mep_calc',
+            'btn_prev_isolate', 'btn_select_revit', 'btn_isolate_3d', 'btn_next_isolate',
+            'btn_copy_ids', 'btn_export_csv', 'btn_refresh', 'btn_close',
+        ]
+        for cname in control_names:
+            setattr(self, cname, w.FindName(cname))
+
+    def _wire_events(self):
+        if self.btn_check_safe:
             self.btn_check_safe.Click += self.on_check_safe
-        if hasattr(self, 'btn_check_selected'):
+        if self.btn_check_selected:
             self.btn_check_selected.Click += self.on_check_selected
-        if hasattr(self, 'btn_check_all'):
+        if self.btn_check_all:
             self.btn_check_all.Click += self.on_check_all
-        if hasattr(self, 'btn_uncheck_all'):
+        if self.btn_uncheck_all:
             self.btn_uncheck_all.Click += self.on_uncheck_all
 
-        # Filter Chips
-        if hasattr(self, 'btn_filter_all'):
+        if self.btn_filter_all:
             self.btn_filter_all.Click += lambda s, e: self.set_filter("ALL")
-        if hasattr(self, 'btn_filter_safe'):
+        if self.btn_filter_safe:
             self.btn_filter_safe.Click += lambda s, e: self.set_filter("SAFE")
-        if hasattr(self, 'btn_filter_duplicates'):
+        if self.btn_filter_duplicates:
             self.btn_filter_duplicates.Click += lambda s, e: self.set_filter("DUPLICATES")
-        if hasattr(self, 'btn_filter_offaxis'):
+        if self.btn_filter_offaxis:
             self.btn_filter_offaxis.Click += lambda s, e: self.set_filter("OFFAXIS")
-        if hasattr(self, 'btn_filter_ghost_join'):
+        if self.btn_filter_ghost_join:
             self.btn_filter_ghost_join.Click += lambda s, e: self.set_filter("GHOST_JOIN")
-        if hasattr(self, 'btn_filter_duplicate_val'):
+        if self.btn_filter_duplicate_val:
             self.btn_filter_duplicate_val.Click += lambda s, e: self.set_filter("DUP_VAL")
-        if hasattr(self, 'btn_filter_mep'):
+        if self.btn_filter_mep:
             self.btn_filter_mep.Click += lambda s, e: self.set_filter("MEP")
-        if hasattr(self, 'btn_filter_cad'):
+        if self.btn_filter_cad:
             self.btn_filter_cad.Click += lambda s, e: self.set_filter("CAD")
-        if hasattr(self, 'btn_filter_other'):
+        if self.btn_filter_other:
             self.btn_filter_other.Click += lambda s, e: self.set_filter("OTHER")
 
-        # Search
-        if hasattr(self, 'txt_search'):
+        if self.txt_search:
             self.txt_search.TextChanged += self.on_search_changed
 
-        # Assisted Fix Tools
-        if hasattr(self, 'btn_fix_duplicates'):
+        if self.btn_fix_duplicates:
             self.btn_fix_duplicates.Click += self.on_fix_duplicates
-        if hasattr(self, 'btn_fix_offaxis'):
+        if self.btn_fix_offaxis:
             self.btn_fix_offaxis.Click += self.on_fix_offaxis
-        if hasattr(self, 'btn_fix_ghost_join'):
+        if self.btn_fix_ghost_join:
             self.btn_fix_ghost_join.Click += self.on_fix_ghost_join
-        if hasattr(self, 'btn_fix_duplicate_marks'):
+        if self.btn_fix_duplicate_marks:
             self.btn_fix_duplicate_marks.Click += self.on_fix_duplicate_marks
-        if hasattr(self, 'btn_fix_mep_calc'):
+        if self.btn_fix_mep_calc:
             self.btn_fix_mep_calc.Click += self.on_fix_mep_calc
 
-        # Guided Review & Navigation
-        if hasattr(self, 'btn_prev_isolate'):
+        if self.btn_prev_isolate:
             self.btn_prev_isolate.Click += lambda s, e: self.on_step_isolate(-1)
-        if hasattr(self, 'btn_next_isolate'):
+        if self.btn_next_isolate:
             self.btn_next_isolate.Click += lambda s, e: self.on_step_isolate(1)
-        if hasattr(self, 'btn_select_revit'):
+        if self.btn_select_revit:
             self.btn_select_revit.Click += self.on_select_in_revit
-        if hasattr(self, 'btn_isolate_3d'):
+        if self.btn_isolate_3d:
             self.btn_isolate_3d.Click += self.on_isolate_3d
-        if hasattr(self, 'btn_copy_ids'):
+        if self.btn_copy_ids:
             self.btn_copy_ids.Click += self.on_copy_ids
-        if hasattr(self, 'btn_export_csv'):
+        if self.btn_export_csv:
             self.btn_export_csv.Click += self.on_export_csv
-        if hasattr(self, 'btn_refresh'):
+        if self.btn_refresh:
             self.btn_refresh.Click += self.on_refresh
-        if hasattr(self, 'btn_close'):
+        if self.btn_close:
             self.btn_close.Click += self.on_close
 
-        # Grid Events
-        if hasattr(self, 'grid_warnings'):
+        if self.grid_warnings:
             self.grid_warnings.MouseDoubleClick += self.on_grid_double_click
             self.grid_warnings.PreviewKeyDown += self.on_grid_key_down
             self.grid_warnings.SelectionChanged += self.on_grid_selection_changed
@@ -1875,7 +2028,11 @@ class WarningChkWindow(forms.WPFWindow):
             except Exception:
                 pass
 
-        self.load_data()
+    def Show(self):
+        self.window.Show()
+
+    def Activate(self):
+        self.window.Activate()
 
     def on_window_closed(self, sender, args):
         """Clean up references safely without disposing ExternalEvent to prevent Revit native crashes."""
@@ -1892,13 +2049,37 @@ class WarningChkWindow(forms.WPFWindow):
         except Exception:
             pass
 
+    def _update_revit_context(self, uiapp):
+        try:
+            act_uidoc = uiapp.ActiveUIDocument if uiapp else None
+            if act_uidoc:
+                self.uidoc = act_uidoc
+                self.doc = act_uidoc.Document
+        except Exception:
+            pass
+
+    def _get_doc(self):
+        try:
+            u = _get_live_uidoc()
+            if u and u.Document:
+                self.uidoc = u
+                self.doc = u.Document
+        except Exception:
+            pass
+        return self.doc
+
     def _raise_revit_action(self, action):
         if not hasattr(self, 'revit_event') or not self.revit_event or not self.revit_handler:
             return
         if self.revit_handler.action:
             return
         self.revit_handler.action = action
-        self.revit_event.Raise()
+        try:
+            req = self.revit_event.Raise()
+            if req != UI.ExternalEventRequest.Accepted:
+                self.revit_handler.action = None
+        except Exception:
+            self.revit_handler.action = None
 
     def _zoom_to_elements(self, elem_ids, act_doc, act_uidoc):
         try:
@@ -1939,7 +2120,9 @@ class WarningChkWindow(forms.WPFWindow):
 
     def load_data(self, target_doc=None):
         if not target_doc:
-            target_doc = uidoc.Document if uidoc else doc
+            target_doc = self._get_doc()
+        if not target_doc:
+            return
         self.all_rows = []
 
         try:
@@ -1967,7 +2150,7 @@ class WarningChkWindow(forms.WPFWindow):
                 r.Description
             ))
         except Exception as ex:
-            forms.alert(u"เกิดข้อผิดพลาดในการดึงข้อมูล Warnings: {0}".format(unicode(ex)), title="Warning CHK Error")
+            _show_error(u"เกิดข้อผิดพลาดในการดึงข้อมูล Warnings: {0}".format(unicode(ex)))
 
         total_count = len(self.all_rows)
         dup_rows = [r for r in self.all_rows if r.IsDuplicate]
@@ -2163,7 +2346,7 @@ class WarningChkWindow(forms.WPFWindow):
             self.grid_warnings.Items.Refresh()
             self._update_selection_summary()
             if cnt == 0:
-                forms.alert(u"ไม่พบรายการ Safe 100% ในหน้านี้ครับ", title="Warning CHK")
+                _show_info(u"ไม่พบรายการ Safe 100% ในหน้านี้ครับ")
 
     def on_check_all(self, sender, args):
         items = self.grid_warnings.ItemsSource
@@ -2184,7 +2367,7 @@ class WarningChkWindow(forms.WPFWindow):
     def on_check_selected(self, sender, args):
         selected_rows = list(self.grid_warnings.SelectedItems or [])
         if not selected_rows:
-            forms.alert(u"กรุณาคลิกเลือกแถวในตารางก่อนครับ", title="Warning CHK")
+            _show_info(u"กรุณาคลิกเลือกแถวในตารางก่อนครับ")
             return
         for r in selected_rows:
             r.IsChecked = True
@@ -2229,7 +2412,7 @@ class WarningChkWindow(forms.WPFWindow):
     # ASSISTED FIX 1: Duplicate Instances (+ Workset Priority Rule)
     # -----------------------------------------------------------------------
     def on_fix_duplicates(self, sender, args):
-        target_doc = uidoc.Document if uidoc else doc
+        target_doc = self._get_doc()
         if not target_doc:
             return
 
@@ -2246,7 +2429,7 @@ class WarningChkWindow(forms.WPFWindow):
 
         all_dups = [r for r in self.all_rows if r.IsDuplicate]
         if not all_dups:
-            forms.alert(u"ไม่พบ Warning ประเภท Duplicate Instances ในโมเดลนี้ครับ", title="Warning CHK")
+            _show_info(u"ไม่พบ Warning ประเภท Duplicate Instances ในโมเดลนี้ครับ")
             return
         if not targets:
             targets = all_dups
@@ -2258,12 +2441,12 @@ class WarningChkWindow(forms.WPFWindow):
                 preview_items.append(DuplicatePreviewItem(r, audit))
 
         if not preview_items:
-            forms.alert(u"ไม่พบคู่ซ้ำที่ลบได้ (กรุณากด Refresh)", title="Warning CHK")
+            _show_info(u"ไม่พบคู่ซ้ำที่ลบได้ (กรุณากด Refresh)")
             return
 
         preview_items.sort(key=lambda x: (0 if x.IsSafe else (1 if x.CanFix else 2), x.KeepSummary))
 
-        dlg = DuplicateFixPreviewDialog(preview_items)
+        dlg = DuplicateFixPreviewDialog(preview_items, owner_hwnd=self.owner_hwnd)
         dlg.ShowDialog()
         if not dlg.confirmed or not dlg.selected_delete_ids:
             return
@@ -2271,34 +2454,38 @@ class WarningChkWindow(forms.WPFWindow):
         ids_to_delete = list(dlg.selected_delete_ids)
 
         def _do_fix_dups(uiapp):
-            act_uidoc = uiapp.ActiveUIDocument
-            if not act_uidoc:
+            self._update_revit_context(uiapp)
+            act_doc = self.doc
+            if not act_doc:
                 return
-            act_doc = act_uidoc.Document
             deleted_count = 0
             failed_count = 0
+            t = Transaction(act_doc, "Warning CHK - Safe Delete Duplicates")
             try:
-                with revit.Transaction("Warning CHK - Safe Delete Duplicates", act_doc):
-                    for eid in ids_to_delete:
-                        try:
-                            el = act_doc.GetElement(eid)
-                            if not el:
-                                continue
-                            if getattr(el, "Pinned", False):
-                                el.Pinned = False
-                            act_doc.Delete(eid)
-                            deleted_count += 1
-                        except Exception:
-                            failed_count += 1
+                t.Start()
+                for eid in ids_to_delete:
+                    try:
+                        el = act_doc.GetElement(eid)
+                        if not el:
+                            continue
+                        if getattr(el, "Pinned", False):
+                            el.Pinned = False
+                        act_doc.Delete(eid)
+                        deleted_count += 1
+                    except Exception:
+                        failed_count += 1
+                t.Commit()
 
                 msg = u"ลบวัตถุซ้อนทับสำเร็จเรียบร้อยจำนวน {0} ชิ้น!".format(deleted_count)
                 if failed_count:
                     msg += u"\n(ข้าม {0} ชิ้นที่ไม่สามารถลบได้ เช่น อยู่ใน Group หรือถูก Lock)".format(failed_count)
                 msg += u"\n\n💡 สามารถกด Ctrl+Z (Undo) ใน Revit ได้ทันที"
-                forms.alert(msg, title="Warning CHK สำเร็จ")
+                _show_info(msg, title=u"Warning CHK สำเร็จ")
                 self.load_data(act_doc)
             except Exception as ex:
-                forms.alert(u"เกิดข้อผิดพลาดในการลบวัตถุ: {0}".format(unicode(ex)), title="Warning CHK Error")
+                if t.HasStarted():
+                    t.RollBack()
+                _show_error(u"เกิดข้อผิดพลาดในการลบวัตถุ: {0}".format(unicode(ex)))
 
         self._raise_revit_action(_do_fix_dups)
 
@@ -2306,7 +2493,7 @@ class WarningChkWindow(forms.WPFWindow):
     # ASSISTED FIX 2: Off-Axis Straightener (Snap to X / Y / Project Grid)
     # -----------------------------------------------------------------------
     def on_fix_offaxis(self, sender, args):
-        target_doc = uidoc.Document if uidoc else doc
+        target_doc = self._get_doc()
         if not target_doc:
             return
 
@@ -2324,7 +2511,7 @@ class WarningChkWindow(forms.WPFWindow):
         if not targets:
             targets = [r for r in self.all_rows if r.IsOffAxis]
         if not targets:
-            forms.alert(u"ไม่พบ Warning ประเภท Off-Axis ในโมเดลนี้ครับ", title="Warning CHK")
+            _show_info(u"ไม่พบ Warning ประเภท Off-Axis ในโมเดลนี้ครับ")
             return
 
         ref_axes = collect_reference_axes(target_doc)
@@ -2343,12 +2530,12 @@ class WarningChkWindow(forms.WPFWindow):
                 preview_items.append(OffAxisPreviewItem(info))
 
         if not preview_items:
-            forms.alert(u"ไม่พบชิ้นงาน Off-Axis ในโมเดลปัจจุบัน", title="Warning CHK")
+            _show_info(u"ไม่พบชิ้นงาน Off-Axis ในโมเดลปัจจุบัน")
             return
 
         preview_items.sort(key=lambda x: (0 if x.IsSafe else (1 if x.CanFix else 2), x.Info["shift_mm"]))
 
-        dlg = OffAxisFixPreviewDialog(preview_items)
+        dlg = OffAxisFixPreviewDialog(preview_items, owner_hwnd=self.owner_hwnd)
         dlg.ShowDialog()
         if not dlg.confirmed or not dlg.selected_items:
             return
@@ -2356,59 +2543,63 @@ class WarningChkWindow(forms.WPFWindow):
         fix_specs = [x.Info for x in dlg.selected_items]
 
         def _do_fix_offaxis(uiapp):
-            act_uidoc = uiapp.ActiveUIDocument
-            if not act_uidoc:
+            self._update_revit_context(uiapp)
+            act_doc = self.doc
+            if not act_doc:
                 return
-            act_doc = act_uidoc.Document
             fixed_count = 0
             failed_count = 0
+            t = Transaction(act_doc, "Warning CHK - Straighten Off-Axis Elements")
             try:
-                with revit.Transaction("Warning CHK - Straighten Off-Axis Elements", act_doc):
-                    for info in fix_specs:
-                        try:
-                            el = act_doc.GetElement(info["eid"])
-                            if not el:
-                                continue
-                            was_pinned = bool(getattr(el, "Pinned", False))
-                            if was_pinned:
-                                el.Pinned = False
+                t.Start()
+                for info in fix_specs:
+                    try:
+                        el = act_doc.GetElement(info["eid"])
+                        if not el:
+                            continue
+                        was_pinned = bool(getattr(el, "Pinned", False))
+                        if was_pinned:
+                            el.Pinned = False
 
-                            done = False
-                            if info["mode"] == "location_curve":
-                                try:
-                                    el.Location.Curve = Line.CreateBound(info["new_p0"], info["new_p1"])
-                                    done = True
-                                except Exception:
-                                    done = False
-
-                            if not done:
-                                mid = info["mid"]
-                                axis_line = Line.CreateBound(
-                                    XYZ(mid.X, mid.Y, mid.Z),
-                                    XYZ(mid.X, mid.Y, mid.Z + 10.0)
-                                )
-                                ElementTransformUtils.RotateElement(act_doc, el.Id, axis_line, info["delta_rad"])
+                        done = False
+                        if info["mode"] == "location_curve":
+                            try:
+                                el.Location.Curve = Line.CreateBound(info["new_p0"], info["new_p1"])
                                 done = True
+                            except Exception:
+                                done = False
 
-                            if was_pinned:
-                                try:
-                                    el.Pinned = True
-                                except Exception:
-                                    pass
+                        if not done:
+                            mid = info["mid"]
+                            axis_line = Line.CreateBound(
+                                XYZ(mid.X, mid.Y, mid.Z),
+                                XYZ(mid.X, mid.Y, mid.Z + 10.0)
+                            )
+                            ElementTransformUtils.RotateElement(act_doc, el.Id, axis_line, info["delta_rad"])
+                            done = True
 
-                            if done:
-                                fixed_count += 1
-                        except Exception:
-                            failed_count += 1
+                        if was_pinned:
+                            try:
+                                el.Pinned = True
+                            except Exception:
+                                pass
+
+                        if done:
+                            fixed_count += 1
+                    except Exception:
+                        failed_count += 1
+                t.Commit()
 
                 msg = u"ดึงตรงชิ้นงาน Off-Axis สำเร็จเรียบร้อยจำนวน {0} ชิ้น!".format(fixed_count)
                 if failed_count:
                     msg += u"\n(ข้าม {0} ชิ้นที่ติดข้อจำกัดของ Revit เช่น Constrained / Joined)".format(failed_count)
                 msg += u"\n\n💡 หากต้องการย้อนกลับสามารถกด Ctrl+Z (Undo) ใน Revit ได้ทันที"
-                forms.alert(msg, title="Warning CHK สำเร็จ")
+                _show_info(msg, title=u"Warning CHK สำเร็จ")
                 self.load_data(act_doc)
             except Exception as ex:
-                forms.alert(u"เกิดข้อผิดพลาดในการดึงตรง Off-Axis: {0}".format(unicode(ex)), title="Warning CHK Error")
+                if t.HasStarted():
+                    t.RollBack()
+                _show_error(u"เกิดข้อผิดพลาดในการดึงตรง Off-Axis: {0}".format(unicode(ex)))
 
         self._raise_revit_action(_do_fix_offaxis)
 
@@ -2417,7 +2608,7 @@ class WarningChkWindow(forms.WPFWindow):
     # -----------------------------------------------------------------------
     def on_fix_ghost_join(self, sender, args):
         """Safely unjoin elements that are joined but no longer intersect (zero geometry impact)."""
-        target_doc = uidoc.Document if uidoc else doc
+        target_doc = self._get_doc()
         if not target_doc:
             return
 
@@ -2435,7 +2626,7 @@ class WarningChkWindow(forms.WPFWindow):
         if not targets:
             targets = [r for r in self.all_rows if r.IsGhostJoin]
         if not targets:
-            forms.alert(u"ไม่พบ Warning ประเภท 'Elements are joined but do not intersect' ในโมเดลนี้ครับ", title="Warning CHK")
+            _show_info(u"ไม่พบ Warning ประเภท 'Elements are joined but do not intersect' ในโมเดลนี้ครับ")
             return
 
         pairs_to_unjoin = []
@@ -2464,39 +2655,43 @@ class WarningChkWindow(forms.WPFWindow):
                         pass
 
         if not pairs_to_unjoin:
-            forms.alert(u"ไม่พบคู่ Join ที่สามารถ Unjoin ได้ (อาจอยู่ใน Group หรือถูกแก้ไปแล้ว)", title="Warning CHK")
+            _show_info(u"ไม่พบคู่ Join ที่สามารถ Unjoin ได้ (อาจอยู่ใน Group หรือถูกแก้ไปแล้ว)")
             return
 
-        ok = forms.alert(
+        ok = _show_confirm(
             u"พบคู่ชิ้นงานที่ Join ค้างไว้แต่ไม่ได้ตัดกันแล้วจำนวน {0} คู่\n\n"
             u"การสั่ง Unjoin ปลอดภัย 100% (ไม่ขยับ ไม่ลบ และไม่เปลี่ยนรูปทรงชิ้นงานใดๆ)\n"
             u"ต้องการ Unjoin เพื่อเคลียร์ Warning ทั้งหมดหรือไม่?".format(len(pairs_to_unjoin)),
-            title="ยืนยัน Unjoin ชิ้นงานที่ไม่ชนกัน", yes=True, no=True
+            title=u"ยืนยัน Unjoin ชิ้นงานที่ไม่ชนกัน"
         )
         if not ok:
             return
 
         def _do_unjoin(uiapp):
-            act_uidoc = uiapp.ActiveUIDocument
-            if not act_uidoc:
+            self._update_revit_context(uiapp)
+            act_doc = self.doc
+            if not act_doc:
                 return
-            act_doc = act_uidoc.Document
             unjoined = 0
+            t = Transaction(act_doc, "Warning CHK - Unjoin Non-Intersecting Elements")
             try:
-                with revit.Transaction("Warning CHK - Unjoin Non-Intersecting Elements", act_doc):
-                    for id1, id2 in pairs_to_unjoin:
-                        try:
-                            el1 = act_doc.GetElement(id1)
-                            el2 = act_doc.GetElement(id2)
-                            if el1 and el2 and JoinGeometryUtils.AreElementsJoined(act_doc, el1, el2):
-                                JoinGeometryUtils.UnjoinGeometry(act_doc, el1, el2)
-                                unjoined += 1
-                        except Exception:
-                            pass
-                forms.alert(u"Unjoin สำเร็จเรียบร้อยจำนวน {0} คู่! (กด Ctrl+Z ย้อนกลับได้)".format(unjoined), title="Warning CHK สำเร็จ")
+                t.Start()
+                for id1, id2 in pairs_to_unjoin:
+                    try:
+                        el1 = act_doc.GetElement(id1)
+                        el2 = act_doc.GetElement(id2)
+                        if el1 and el2 and JoinGeometryUtils.AreElementsJoined(act_doc, el1, el2):
+                            JoinGeometryUtils.UnjoinGeometry(act_doc, el1, el2)
+                            unjoined += 1
+                    except Exception:
+                        pass
+                t.Commit()
+                _show_info(u"Unjoin สำเร็จเรียบร้อยจำนวน {0} คู่! (กด Ctrl+Z ย้อนกลับได้)".format(unjoined), title=u"Warning CHK สำเร็จ")
                 self.load_data(act_doc)
             except Exception as ex:
-                forms.alert(u"เกิดข้อผิดพลาดในการ Unjoin: {0}".format(unicode(ex)), title="Warning CHK Error")
+                if t.HasStarted():
+                    t.RollBack()
+                _show_error(u"เกิดข้อผิดพลาดในการ Unjoin: {0}".format(unicode(ex)))
 
         self._raise_revit_action(_do_unjoin)
 
@@ -2504,7 +2699,7 @@ class WarningChkWindow(forms.WPFWindow):
     # ASSISTED FIX 4: Duplicate Values (Renumber OR Clear Duplicate Marks)
     # -----------------------------------------------------------------------
     def on_fix_duplicate_marks(self, sender, args):
-        target_doc = uidoc.Document if uidoc else doc
+        target_doc = self._get_doc()
         if not target_doc:
             return
 
@@ -2522,7 +2717,7 @@ class WarningChkWindow(forms.WPFWindow):
         if not targets:
             targets = [r for r in self.all_rows if r.IsDuplicateValue]
         if not targets:
-            forms.alert(u"ไม่พบ Warning ประเภท Duplicate Values ในโมเดลนี้ครับ", title="Warning CHK")
+            _show_info(u"ไม่พบ Warning ประเภท Duplicate Values ในโมเดลนี้ครับ")
             return
 
         existing_values_cache = {}
@@ -2620,16 +2815,16 @@ class WarningChkWindow(forms.WPFWindow):
 
         if not preview_items:
             if skipped_type_marks:
-                forms.alert(
+                _show_info(
                     u"Warning Duplicate Values ที่พบทั้งหมด ({0} รายการ) เป็นประเภท 'Type Mark'\n"
                     u"แนะนำคลิก Select ใน Revit แล้วไปแก้ใน Edit Type ครับ".format(skipped_type_marks),
-                    title="Warning CHK - Type Mark"
+                    title=u"Warning CHK - Type Mark"
                 )
             else:
-                forms.alert(u"ไม่พบรายการ Duplicate Values ที่แก้ไขได้ครับ", title="Warning CHK")
+                _show_info(u"ไม่พบรายการ Duplicate Values ที่แก้ไขได้ครับ")
             return
 
-        dlg = MarkFixPreviewDialog(preview_items, skipped_type_marks)
+        dlg = MarkFixPreviewDialog(preview_items, skipped_type_marks, owner_hwnd=self.owner_hwnd)
         dlg.ShowDialog()
         if not dlg.confirmed or not dlg.selected_changes:
             return
@@ -2637,28 +2832,32 @@ class WarningChkWindow(forms.WPFWindow):
         changes_to_apply = [(c.ElementId, c.ParamName, c.NewValue) for c in dlg.selected_changes]
 
         def _do_fix_marks(uiapp):
-            act_uidoc = uiapp.ActiveUIDocument
-            if not act_uidoc:
+            self._update_revit_context(uiapp)
+            act_doc = self.doc
+            if not act_doc:
                 return
-            act_doc = act_uidoc.Document
             fixed_count = 0
+            t = Transaction(act_doc, "Warning CHK - Safe Fix Duplicate Values")
             try:
-                with revit.Transaction("Warning CHK - Safe Fix Duplicate Values", act_doc):
-                    for eid, pname, new_val in changes_to_apply:
-                        try:
-                            el = act_doc.GetElement(eid)
-                            if not el:
-                                continue
-                            p = get_param_for_duplicate_value(el, pname)
-                            if p and not p.IsReadOnly:
-                                p.Set(new_val)
-                                fixed_count += 1
-                        except Exception:
-                            pass
-                forms.alert(u"แก้ไขค่าพารามิเตอร์ที่ซ้ำสำเร็จจำนวน {0} รายการ! (Ctrl+Z ย้อนกลับได้)".format(fixed_count), title="Warning CHK สำเร็จ")
+                t.Start()
+                for eid, pname, new_val in changes_to_apply:
+                    try:
+                        el = act_doc.GetElement(eid)
+                        if not el:
+                            continue
+                        p = get_param_for_duplicate_value(el, pname)
+                        if p and not p.IsReadOnly:
+                            p.Set(new_val)
+                            fixed_count += 1
+                    except Exception:
+                        pass
+                t.Commit()
+                _show_info(u"แก้ไขค่าพารามิเตอร์ที่ซ้ำสำเร็จจำนวน {0} รายการ! (Ctrl+Z ย้อนกลับได้)".format(fixed_count), title=u"Warning CHK สำเร็จ")
                 self.load_data(act_doc)
             except Exception as ex:
-                forms.alert(u"เกิดข้อผิดพลาดในการแก้ไขค่า: {0}".format(unicode(ex)), title="Warning CHK Error")
+                if t.HasStarted():
+                    t.RollBack()
+                _show_error(u"เกิดข้อผิดพลาดในการแก้ไขค่า: {0}".format(unicode(ex)))
 
         self._raise_revit_action(_do_fix_marks)
 
@@ -2667,7 +2866,7 @@ class WarningChkWindow(forms.WPFWindow):
     # -----------------------------------------------------------------------
     def on_fix_mep_calc(self, sender, args):
         try:
-            target_doc = uidoc.Document if uidoc else doc
+            target_doc = self._get_doc()
             if not target_doc:
                 return
 
@@ -2721,12 +2920,12 @@ class WarningChkWindow(forms.WPFWindow):
                         pass
 
             if not sys_items:
-                forms.alert(u"ไม่พบ Duct System หรือ Piping System ในโมเดลนี้ครับ", title="Warning CHK")
+                _show_info(u"ไม่พบ Duct System หรือ Piping System ในโมเดลนี้ครับ")
                 return
 
             sys_items.sort(key=lambda x: (-x.WarningCount, 0 if x.CanDisable else 1, x.KindLabel, x.SystemName))
 
-            dlg = MepCalcManagerDialog(sys_items)
+            dlg = MepCalcManagerDialog(sys_items, owner_hwnd=self.owner_hwnd)
             dlg.ShowDialog()
             if not dlg.confirmed or not dlg.selected_systems:
                 return
@@ -2734,43 +2933,47 @@ class WarningChkWindow(forms.WPFWindow):
             chosen_specs = [(x.ElementId, x.Kind, x.SystemName) for x in dlg.selected_systems]
 
             def _do_fix_calc(uiapp):
-                act_uidoc = uiapp.ActiveUIDocument
-                if not act_uidoc:
+                self._update_revit_context(uiapp)
+                act_doc = self.doc
+                if not act_doc:
                     return
-                act_doc = act_uidoc.Document
                 modified_count = 0
+                t = Transaction(act_doc, "Warning CHK - Selective Disable MEP Calc")
                 try:
-                    with revit.Transaction("Warning CHK - Selective Disable MEP Calc", act_doc):
-                        for eid, kind, name in chosen_specs:
-                            try:
-                                el = act_doc.GetElement(eid)
-                                if not el:
-                                    continue
-                                bip = (BuiltInParameter.RBS_DUCT_SYSTEM_CALCULATION_PARAM
-                                       if kind == "Duct"
-                                       else BuiltInParameter.RBS_PIPING_SYSTEM_CALCULATION_PARAM)
-                                param = el.get_Parameter(bip) or el.LookupParameter("Calculations") or el.LookupParameter(u"การคำนวณ")
-                                if param and not param.IsReadOnly:
-                                    param.Set(0)
-                                    modified_count += 1
-                                if hasattr(el, "CalculationLevel"):
-                                    try:
-                                        el.CalculationLevel = System.Enum.ToObject(el.CalculationLevel.GetType(), 0)
-                                    except Exception:
-                                        pass
-                            except Exception:
-                                pass
-                    forms.alert(
+                    t.Start()
+                    for eid, kind, name in chosen_specs:
+                        try:
+                            el = act_doc.GetElement(eid)
+                            if not el:
+                                continue
+                            bip = (BuiltInParameter.RBS_DUCT_SYSTEM_CALCULATION_PARAM
+                                   if kind == "Duct"
+                                   else BuiltInParameter.RBS_PIPING_SYSTEM_CALCULATION_PARAM)
+                            param = el.get_Parameter(bip) or el.LookupParameter("Calculations") or el.LookupParameter(u"การคำนวณ")
+                            if param and not param.IsReadOnly:
+                                param.Set(0)
+                                modified_count += 1
+                            if hasattr(el, "CalculationLevel"):
+                                try:
+                                    el.CalculationLevel = System.Enum.ToObject(el.CalculationLevel.GetType(), 0)
+                                except Exception:
+                                    pass
+                        except Exception:
+                            pass
+                    t.Commit()
+                    _show_info(
                         u"ปรับค่า Calculations เป็น None สำเร็จจำนวน {0} ระบบที่เลือก! (Ctrl+Z ย้อนกลับได้)".format(modified_count),
-                        title="Warning CHK สำเร็จ"
+                        title=u"Warning CHK สำเร็จ"
                     )
                     self.load_data(act_doc)
                 except Exception as ex:
-                    forms.alert(u"เกิดข้อผิดพลาดในการปรับค่า Calculations: {0}".format(unicode(ex)), title="Warning CHK Error")
+                    if t.HasStarted():
+                        t.RollBack()
+                    _show_error(u"เกิดข้อผิดพลาดในการปรับค่า Calculations: {0}".format(unicode(ex)))
 
             self._raise_revit_action(_do_fix_calc)
         except Exception as ex:
-            forms.alert(u"เกิดข้อผิดพลาดในการตรวจสอบระบบท่อ: {0}".format(unicode(ex)), title="Warning CHK Error")
+            _show_error(u"เกิดข้อผิดพลาดในการตรวจสอบระบบท่อ: {0}".format(unicode(ex)))
 
     # -----------------------------------------------------------------------
     # Guided Review Navigator (Prev / Next & Auto-Isolate)
@@ -2805,13 +3008,19 @@ class WarningChkWindow(forms.WPFWindow):
             return
 
         def _do_isolate(uiapp):
-            act_uidoc = uiapp.ActiveUIDocument
-            if not act_uidoc:
+            self._update_revit_context(uiapp)
+            act_uidoc = self.uidoc
+            act_doc = self.doc
+            if not act_uidoc or not act_doc:
                 return
-            act_doc = act_uidoc.Document
             cur_view = act_doc.ActiveView
+            if not cur_view:
+                return
             id_list = List[ElementId](ids_to_isolate)
-            act_uidoc.Selection.SetElementIds(id_list)
+            try:
+                act_uidoc.Selection.SetElementIds(id_list)
+            except Exception:
+                pass
 
             if isinstance(cur_view, View3D) and not cur_view.IsTemplate:
                 min_x = min_y = min_z = float('inf')
@@ -2834,15 +3043,24 @@ class WarningChkWindow(forms.WPFWindow):
                     new_box = BoundingBoxXYZ()
                     new_box.Min = XYZ(min_x - margin, min_y - margin, min_z - margin)
                     new_box.Max = XYZ(max_x + margin, max_y + margin, max_z + margin)
-                    with revit.Transaction("Warning CHK - 3D Section Box", act_doc):
+                    t = Transaction(act_doc, "Warning CHK - 3D Section Box")
+                    try:
+                        t.Start()
                         cur_view.IsSectionBoxActive = True
                         cur_view.SetSectionBox(new_box)
+                        t.Commit()
+                    except Exception:
+                        if t.HasStarted():
+                            t.RollBack()
             else:
+                t = Transaction(act_doc, "Warning CHK - Temporary Isolate")
                 try:
-                    with revit.Transaction("Warning CHK - Temporary Isolate", act_doc):
-                        cur_view.IsolateElementsTemporary(id_list)
+                    t.Start()
+                    cur_view.IsolateElementsTemporary(id_list)
+                    t.Commit()
                 except Exception:
-                    pass
+                    if t.HasStarted():
+                        t.RollBack()
 
             self._zoom_to_elements(ids_to_isolate, act_doc, act_uidoc)
 
@@ -2851,7 +3069,7 @@ class WarningChkWindow(forms.WPFWindow):
     def on_select_in_revit(self, sender, args):
         rows = self.get_selected_or_checked_rows()
         if not rows:
-            forms.alert(u"กรุณาคลิกเลือกหรือติ๊กแถวที่ต้องการ Select ใน Revit ครับ", title="Warning CHK")
+            _show_info(u"กรุณาคลิกเลือกหรือติ๊กแถวที่ต้องการ Select ใน Revit ครับ")
             return
 
         ids_to_select = []
@@ -2866,10 +3084,11 @@ class WarningChkWindow(forms.WPFWindow):
             return
 
         def _do_select(uiapp):
-            act_uidoc = uiapp.ActiveUIDocument
-            if not act_uidoc:
+            self._update_revit_context(uiapp)
+            act_uidoc = self.uidoc
+            act_doc = self.doc
+            if not act_uidoc or not act_doc:
                 return
-            act_doc = act_uidoc.Document
             id_list = List[ElementId](ids_to_select)
             act_uidoc.Selection.SetElementIds(id_list)
             self._zoom_to_elements(ids_to_select, act_doc, act_uidoc)
@@ -2879,7 +3098,7 @@ class WarningChkWindow(forms.WPFWindow):
     def on_isolate_3d(self, sender, args):
         rows = self.get_selected_or_checked_rows()
         if not rows:
-            forms.alert(u"กรุณาคลิกเลือกแถวที่ต้องการ Isolate ครับ", title="Warning CHK")
+            _show_info(u"กรุณาคลิกเลือกแถวที่ต้องการ Isolate ครับ")
             return
         self._isolate_rows(rows)
 
@@ -2888,7 +3107,7 @@ class WarningChkWindow(forms.WPFWindow):
         if not rows:
             rows = self.grid_warnings.ItemsSource or []
         if not rows:
-            forms.alert(u"ไม่มีรายการให้คัดลอก", title="Warning CHK")
+            _show_info(u"ไม่มีรายการให้คัดลอก")
             return
 
         unique_ids = []
@@ -2901,20 +3120,20 @@ class WarningChkWindow(forms.WPFWindow):
 
         id_text = u", ".join(unique_ids)
         Clipboard.SetText(id_text)
-        forms.alert(
+        _show_info(
             u"คัดลอก Element IDs จำนวน {0} ชิ้นลง Clipboard เรียบร้อย!\n\n{1}\n\n"
             u"💡 นำไปวางใน Revit > Manage > Select by ID ได้ทันทีครับ".format(
                 len(unique_ids), id_text[:200] + (u"..." if len(id_text) > 200 else u"")
             ),
-            title="Warning CHK - Copy IDs"
+            title=u"Warning CHK - Copy IDs"
         )
 
     def on_export_csv(self, sender, args):
         items = self.grid_warnings.ItemsSource
         if not items:
-            forms.alert(u"ไม่มีข้อมูลสำหรับส่งออก", title="Warning CHK")
+            _show_info(u"ไม่มีข้อมูลสำหรับส่งออก")
             return
-        filepath = forms.save_file(file_ext='csv', default_name='Revit_Warnings_Safety_Report.csv')
+        filepath = _save_csv_path(u"Revit_Warnings_Safety_Report.csv")
         if not filepath:
             return
 
@@ -2949,32 +3168,38 @@ class WarningChkWindow(forms.WPFWindow):
                             enc(r.FailingIdsStr), enc(r.CategoryNamesStr), enc(r.FamilyTypesStr),
                             enc(r.WorksetsStr), enc(r.LevelsStr), enc(r.FailureGuid),
                         ])
-            forms.alert(u"ส่งออกรายงานเรียบร้อยที่:\n{0}".format(filepath), title="Warning CHK สำเร็จ")
+            _show_info(u"ส่งออกรายงานเรียบร้อยที่:\n{0}".format(filepath), title=u"Warning CHK สำเร็จ")
         except Exception as ex:
-            forms.alert(u"เกิดข้อผิดพลาดในการบันทึกไฟล์: {0}".format(unicode(ex)), title="Error")
+            _show_error(u"เกิดข้อผิดพลาดในการบันทึกไฟล์: {0}".format(unicode(ex)))
 
     def on_refresh(self, sender, args):
         def _do_refresh(uiapp):
-            act_uidoc = uiapp.ActiveUIDocument
-            target_doc = act_uidoc.Document if act_uidoc else doc
-            self.load_data(target_doc)
+            self._update_revit_context(uiapp)
+            if self.doc:
+                self.load_data(self.doc)
         self._raise_revit_action(_do_refresh)
 
     def on_close(self, sender, args):
-        self.Close()
+        self.window.Close()
 
 
 def main(xaml_path=None):
-    if not doc:
-        forms.alert(u"กรุณาเปิดไฟล์โครงการ Revit ก่อนใช้งาน", title="Warning CHK", exitscript=True)
+    cur_uidoc = _get_live_uidoc()
+    cur_doc = cur_uidoc.Document if cur_uidoc else None
+    if not cur_doc:
+        _show_info(u"กรุณาเปิดไฟล์โครงการ Revit ก่อนใช้งาน")
+        return
 
     try:
-        for f in OPEN_WARNING_CHK:
+        for f in list(OPEN_WARNING_CHK):
             try:
                 f.Activate()
                 return
             except Exception:
-                pass
+                try:
+                    OPEN_WARNING_CHK.remove(f)
+                except Exception:
+                    pass
 
         if not xaml_path or not os.path.exists(xaml_path):
             bundle_dir = os.path.dirname(os.path.abspath(__file__))
@@ -2986,11 +3211,12 @@ def main(xaml_path=None):
             xaml_path = script.get_bundle_file('ui.xaml')
 
         if not xaml_path or not os.path.exists(xaml_path):
-            forms.alert(u"ไม่พบไฟล์ ui.xaml สำหรับ Warning CHK", title="Warning CHK Error", exitscript=True)
+            _show_error(u"ไม่พบไฟล์ ui.xaml สำหรับ Warning CHK")
+            return
 
-        window = WarningChkWindow(xaml_path)
-        OPEN_WARNING_CHK.append(window)
-        window.Show()
+        form = WarningChkWindow(cur_doc, cur_uidoc, xaml_path)
+        OPEN_WARNING_CHK.append(form)
+        form.Show()
 
     except Exception as ex:
         err_msg = traceback.format_exc()
@@ -3001,7 +3227,7 @@ def main(xaml_path=None):
                 f.write(err_msg)
         except Exception:
             pass
-        forms.alert(u"เกิดข้อผิดพลาดในการเปิด Warning CHK:\n\n{0}".format(unicode(ex)), title="Warning CHK Error")
+        _show_error(u"เกิดข้อผิดพลาดในการเปิด Warning CHK:\n\n{0}".format(unicode(ex)))
 
 
 if __name__ == "__main__":

@@ -13,30 +13,37 @@ import re
 import sys
 import codecs
 import csv
+import zipfile
 import tempfile
 import traceback
+from xml.sax.saxutils import escape as xml_escape
 import System
 import clr
 
 # Load WPF and WinForms assemblies
 try:
+    clr.AddReference("System.Drawing")
     clr.AddReference("System.Windows.Forms")
     clr.AddReference("PresentationFramework")
     clr.AddReference("PresentationCore")
     clr.AddReference("WindowsBase")
+    from System.Drawing import Size as DrawingSize, Bitmap as DrawingBitmap, Graphics, Color as DrawingColor
+    from System.Drawing.Imaging import ImageFormat
+    from System.IO import MemoryStream
     from System.Windows.Forms import (
         SaveFileDialog,
         DialogResult,
     )
     from System.Windows.Markup import XamlReader
     from System.Windows.Media import Brushes, ColorConverter
-    from System.Windows.Threading import DispatcherTimer
+    from System.Windows.Media.Imaging import BitmapImage, BitmapCacheOption
+    from System.Windows.Data import ListCollectionView, PropertyGroupDescription
+    from System.Windows.Threading import DispatcherPriority
     from System.Windows import Visibility as WpfVisibility
     from System.Collections.Generic import List as ClrList
 except Exception as e:
     pass
 
-from Autodesk.Revit.UI import IExternalEventHandler, ExternalEvent
 from pyrevit import revit, DB, UI, forms, script
 
 doc = revit.doc
@@ -100,15 +107,105 @@ def make_element_id(val):
         except Exception:
             return DB.ElementId(int(val))
 
+_PREVIEW_SIZE = DrawingSize(320, 320)
+
+def get_family_types(document, family):
+    """Return sorted list of (symbol_id, type_name) tuples for a Family."""
+    results = []
+    try:
+        sym_ids = family.GetFamilySymbolIds()
+        if sym_ids:
+            for sid in sym_ids:
+                sym = document.GetElement(sid)
+                if sym is None:
+                    continue
+                tname = None
+                try:
+                    p = sym.get_Parameter(DB.BuiltInParameter.SYMBOL_NAME_PARAM)
+                    if p and p.HasValue:
+                        tname = p.AsString()
+                except Exception:
+                    pass
+                if not tname:
+                    try:
+                        p = sym.get_Parameter(DB.BuiltInParameter.ALL_MODEL_TYPE_NAME)
+                        if p and p.HasValue:
+                            tname = p.AsString()
+                    except Exception:
+                        pass
+                if not tname:
+                    try:
+                        tname = DB.Element.Name.GetValue(sym)
+                    except Exception:
+                        pass
+                results.append((sid, tname if tname else "<Unnamed Type>"))
+    except Exception:
+        pass
+    results.sort(key=lambda pair: (pair[1] or "").lower())
+    return results
+
+def get_family_thumbnail(document, family):
+    """Extract (frozen WPF BitmapImage, PNG bytes) on clean white background without leaking GDI handles."""
+    try:
+        sym_ids = family.GetFamilySymbolIds()
+        if not sym_ids or sym_ids.Count == 0:
+            return None, None
+        for sid in sym_ids:
+            sym = document.GetElement(sid)
+            if sym is None:
+                continue
+            bmp = None
+            white_bmp = None
+            gfx = None
+            ms = None
+            try:
+                bmp = sym.GetPreviewImage(_PREVIEW_SIZE)
+                if bmp is None:
+                    continue
+                # Composite onto clean white background so transparent/dark pixels render clearly in Excel
+                white_bmp = DrawingBitmap(bmp.Width, bmp.Height)
+                gfx = Graphics.FromImage(white_bmp)
+                gfx.Clear(DrawingColor.White)
+                gfx.DrawImage(bmp, 0, 0, bmp.Width, bmp.Height)
+                gfx.Dispose()
+                gfx = None
+
+                ms = MemoryStream()
+                white_bmp.Save(ms, ImageFormat.Png)
+                png_bytes = bytes(bytearray(ms.ToArray()))
+                ms.Position = 0
+                bi = BitmapImage()
+                bi.BeginInit()
+                bi.CacheOption = BitmapCacheOption.OnLoad
+                bi.StreamSource = ms
+                bi.EndInit()
+                bi.Freeze()
+                return bi, png_bytes
+            except Exception:
+                continue
+            finally:
+                for res in (ms, gfx, white_bmp, bmp):
+                    if res is not None:
+                        try:
+                            res.Dispose()
+                        except Exception:
+                            pass
+    except Exception:
+        pass
+    return None, None
+
 # ----------------------------------------------------------------------
 # Data Item Model for DataGrid
 # ----------------------------------------------------------------------
 class FamilyHealthItem(object):
-    """Presentation data model representing one audited family."""
-    def __init__(self, family, status, message, instance_count=0):
+    """Presentation data model representing one Type row grouped under its parent Family."""
+    def __init__(self, family, status, message, instance_count=0, thumbnail=None, png_bytes=None,
+                 type_name="-", symbol_id=None, family_total_instances=0):
         self.IsSelected = False
         self.Family = family
         self.FamilyName = family.Name if hasattr(family, "Name") and family.Name else "<Unnamed Family>"
+        self.TypeName = type_name if type_name else "-"
+        self.SymbolId = symbol_id
         
         cat = family.FamilyCategory
         self.CategoryName = cat.Name if cat else "<No Category>"
@@ -119,8 +216,16 @@ class FamilyHealthItem(object):
         self.Status = status  # CORRUPT, PASS, IN_PLACE, SYSTEM
         self.Message = message
         self.InstanceCount = instance_count
+        self.FamilyTotalInstances = family_total_instances
+        self.Thumbnail = thumbnail
+        self.ThumbnailPngBytes = png_bytes
+        self.ThumbnailVisibility = WpfVisibility.Visible if thumbnail is not None else WpfVisibility.Collapsed
+        self.NoThumbVisibility = WpfVisibility.Collapsed if thumbnail is not None else WpfVisibility.Visible
         
         self._setup_display()
+        self.FamilyGroupHeader = "{}  |  {}  [{}]  (รวม {} ชิ้น)".format(
+            self.StatusText, self.FamilyName, self.CategoryName, self.FamilyTotalInstances
+        )
 
     def _setup_display(self):
         # 1. Status Badges
@@ -156,38 +261,12 @@ class FamilyHealthItem(object):
             self.InstanceFg = BRUSH_INST_ZERO_FG
 
 # ----------------------------------------------------------------------
-# Modeless External Event Handler
-# ----------------------------------------------------------------------
-class RevitAsyncActionHandler(IExternalEventHandler):
-    """Safely executes Revit document operations from modeless WPF window."""
-    def __init__(self):
-        self.action = None
-        self.owner = None
-
-    def Execute(self, ui_application):
-        try:
-            if self.action:
-                self.action(ui_application)
-        except Exception:
-            if self.owner:
-                self.owner.is_scanning = False
-                self.owner.cancel_requested = False
-                self.owner.btn_cancel_scan.Visibility = WpfVisibility.Collapsed
-                self.owner.set_busy(False)
-            forms.alert(traceback.format_exc(), title="Family Health Error")
-        finally:
-            self.action = None
-            if self.owner and not self.owner.is_scanning:
-                self.owner.set_busy(False)
-
-    def GetName(self):
-        return "Family Health Revit Action"
-
-# ----------------------------------------------------------------------
-# Main Form Controller
+# Main Form Controller (Modal ShowDialog - Native Revit API Context)
 # ----------------------------------------------------------------------
 class FamilyHealthForm(object):
-    """Modeless GUI Controller for Family Health & Corruption Auditor."""
+    """Modal GUI Controller for Family Health & Corruption Auditor.
+    Runs inside IExternalCommand.Execute context directly (no ExternalEvent / DoEvents crash).
+    """
     def __init__(self, document, ui_document, xaml_path):
         self.doc = document
         self.uidoc = ui_document
@@ -195,10 +274,6 @@ class FamilyHealthForm(object):
         self.current_filter = "ALL"
         self.cancel_requested = False
         self.is_scanning = False
-        self._scan_families = []
-        self._scan_index = 0
-        self._inst_map = {}
-        self._batch_size = 10
         self._scan_log_path = os.path.join(tempfile.gettempdir(), "PyMole_FamilyCheck_LastScan.log")
 
         # Load XAML
@@ -206,19 +281,18 @@ class FamilyHealthForm(object):
             xaml_text = f.read()
         self.window = XamlReader.Parse(xaml_text)
 
-        # Modeless external event
-        self.revit_handler = RevitAsyncActionHandler()
-        self.revit_handler.owner = self
-        self.revit_event = ExternalEvent.Create(self.revit_handler)
-
-        # Timer to schedule next batch cleanly outside ExternalEvent.Execute
-        self._batch_timer = DispatcherTimer()
-        self._batch_timer.Interval = System.TimeSpan.FromMilliseconds(15)
-        self._batch_timer.Tick += self._on_batch_timer_tick
-
         self._bind_controls()
         self._bind_events()
-        self.window.Closed += self._on_window_closed
+
+    def _refresh_ui(self):
+        """Force WPF to render progress updates without pumping WinForms/Revit input messages."""
+        try:
+            self.window.Dispatcher.Invoke(
+                DispatcherPriority.Render,
+                System.Action(lambda: None)
+            )
+        except Exception:
+            pass
 
     def _bind_controls(self):
         # DataGrid
@@ -276,9 +350,9 @@ class FamilyHealthForm(object):
         self.btn_export_csv.Click += lambda s, e: self.export_to_csv()
 
     def show(self):
-        self.window.Show()
-        # Initial fast scan of count
+        # Initial fast scan of count before showing modal dialog
         self._initial_count_check()
+        self.window.ShowDialog()
 
     def set_busy(self, is_busy):
         self.btn_start_scan.IsEnabled = not is_busy
@@ -294,28 +368,21 @@ class FamilyHealthForm(object):
         except Exception:
             pass
 
-    def _on_window_closed(self, sender, args):
-        self.cancel_requested = True
-        try:
-            self._batch_timer.Stop()
-        except Exception:
-            pass
-        if self in OPEN_FORMS:
-            OPEN_FORMS.remove(self)
-
-    def _on_batch_timer_tick(self, sender, args):
-        self._batch_timer.Stop()
-        if self.is_scanning and not self.cancel_requested:
-            self.revit_handler.action = self._scan_next_batch
-            self.revit_event.Raise()
-
     # ------------------------------------------------------------------
-    # Audit Execution (Chunked ExternalEvent - Revit Thread Safe)
+    # Audit Execution (Direct Modal IExternalCommand Context - Crash Safe)
     # ------------------------------------------------------------------
     def cancel_audit(self):
         if self.is_scanning:
             self.cancel_requested = True
             self.lbl_progress_status.Text = "กำลังหยุดการสแกน..."
+
+    def _write_scan_log(self, text):
+        try:
+            with codecs.open(self._scan_log_path, "a", "utf-8") as lf:
+                lf.write(text + "\n")
+                lf.flush()
+        except Exception:
+            pass
 
     def start_audit(self):
         if self.is_scanning:
@@ -323,115 +390,94 @@ class FamilyHealthForm(object):
 
         self.is_scanning = True
         self.cancel_requested = False
-        self._scan_families = []
-        self._scan_index = 0
-        self._inst_map = {}
         self.all_items = []
         self.set_busy(True)
-        self.btn_cancel_scan.Visibility = WpfVisibility.Visible
         self.pb_scan.Value = 0
         self.lbl_progress_status.Text = "กำลังเตรียมข้อมูล Family ในโครงการ..."
+        self._refresh_ui()
 
-        # Run inside valid Revit API ExternalEvent context (never call EditFamily from raw WPF click!)
-        self.revit_handler.action = self._scan_next_batch
-        self.revit_event.Raise()
-
-    def _write_scan_log(self, text):
         try:
-            with codecs.open(self._scan_log_path, "a", "utf-8") as lf:
-                lf.write(text + "\n")
-        except Exception:
-            pass
+            try:
+                if os.path.exists(self._scan_log_path):
+                    os.remove(self._scan_log_path)
+            except Exception:
+                pass
+            self._write_scan_log("START_AUDIT")
 
-    def _scan_next_batch(self, ui_app):
-        try:
-            # First batch: collect families & build instance usage map
-            if self._scan_index == 0 and not self._scan_families:
-                try:
-                    if os.path.exists(self._scan_log_path):
-                        os.remove(self._scan_log_path)
-                except Exception:
-                    pass
+            all_fams = list(
+                DB.FilteredElementCollector(self.doc).OfClass(DB.Family).ToElements()
+            )
+            total = len(all_fams)
+            self._write_scan_log("TOTAL_FAMILIES\t{}".format(total))
 
-                self._scan_families = list(
-                    DB.FilteredElementCollector(self.doc).OfClass(DB.Family).ToElements()
+            if total == 0:
+                self.lbl_progress_status.Text = "ไม่พบ Family ในโครงการนี้"
+                forms.alert("ไม่พบ Family ในโครงการนี้", title="Family Health")
+                return
+
+            self.lbl_progress_status.Text = "กำลังนับจำนวนชิ้นงานที่วางในโมเดล..."
+            self._refresh_ui()
+
+            fam_inst_map = {}
+            sym_inst_map = {}
+            try:
+                inst_col = (
+                    DB.FilteredElementCollector(self.doc)
+                    .OfClass(DB.FamilyInstance)
+                    .WhereElementIsNotElementType()
                 )
-                if not self._scan_families:
-                    self._finish_scan(cancelled=False, empty=True)
-                    return
-
-                self._inst_map = {}
-                try:
-                    inst_col = (
-                        DB.FilteredElementCollector(self.doc)
-                        .OfClass(DB.FamilyInstance)
-                        .WhereElementIsNotElementType()
-                    )
-                    for inst in inst_col:
-                        try:
-                            sym = inst.Symbol
-                            if sym and sym.Family:
+                for inst in inst_col:
+                    try:
+                        sym = inst.Symbol
+                        if sym:
+                            sid_val = get_id_value(sym.Id)
+                            sym_inst_map[sid_val] = sym_inst_map.get(sid_val, 0) + 1
+                            if sym.Family:
                                 fid = get_id_value(sym.Family.Id)
-                                self._inst_map[fid] = self._inst_map.get(fid, 0) + 1
-                        except Exception:
-                            pass
-                except Exception:
-                    pass
+                                fam_inst_map[fid] = fam_inst_map.get(fid, 0) + 1
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+            self._write_scan_log("INST_MAP_READY\tfam={}\tsym={}".format(len(fam_inst_map), len(sym_inst_map)))
 
-            total = len(self._scan_families)
-            end_idx = min(self._scan_index + self._batch_size, total)
-
-            for idx in range(self._scan_index, end_idx):
+            for idx, fam in enumerate(all_fams):
                 if self.cancel_requested:
                     break
 
-                fam = self._scan_families[idx]
                 if fam is None or not fam.IsValidObject:
                     continue
 
                 fid = get_id_value(fam.Id)
                 fname = fam.Name if hasattr(fam, "Name") and fam.Name else "<Unnamed>"
-                inst_count = self._inst_map.get(fid, 0)
+                fam_total_inst = fam_inst_map.get(fid, 0)
+                fam_types = get_family_types(self.doc, fam)
 
                 # 1. Pre-filter In-Place
                 if fam.IsInPlace:
-                    item = FamilyHealthItem(
-                        fam, "IN_PLACE",
-                        "Model In-Place (เป็นองค์ประกอบเฉพาะที่ ไม่สามารถเปิดแก้ไขแบบ Family ปกติได้)",
-                        instance_count=inst_count
-                    )
+                    status = "IN_PLACE"
+                    msg = "Model In-Place (เป็นองค์ประกอบเฉพาะที่ ไม่สามารถเปิดแก้ไขแบบ Family ปกติได้)"
+                    thumb, png_bytes = (None, None)
                 # 2. Pre-filter Uneditable / System
                 elif not fam.IsEditable:
-                    item = FamilyHealthItem(
-                        fam, "SYSTEM",
-                        "System / Internal Component (ฝังอยู่ในระบบของ Revit ไม่สามารถเปิดไฟล์แยกได้)",
-                        instance_count=inst_count
-                    )
-                # 3. Standard Loadable Family -> Deep Health Check (valid ExternalEvent context)
+                    status = "SYSTEM"
+                    msg = "System / Internal Component (ฝังอยู่ในระบบของ Revit ไม่สามารถเปิดไฟล์แยกได้)"
+                    thumb, png_bytes = (None, None)
+                # 3. Standard Loadable Family -> Deep Health Check (once per Family)
                 else:
                     self._write_scan_log("TRY\t{}\t{}".format(fid, fname))
                     fam_doc = None
+                    status = "PASS"
+                    msg = "สมบูรณ์ (เปิดและอ่านข้อมูลสำเร็จ)"
                     try:
                         fam_doc = self.doc.EditFamily(fam)
-                        if fam_doc:
-                            item = FamilyHealthItem(
-                                fam, "PASS",
-                                "สมบูรณ์ (เปิดและอ่านข้อมูลสำเร็จ)",
-                                instance_count=inst_count
-                            )
-                        else:
-                            item = FamilyHealthItem(
-                                fam, "CORRUPT",
-                                "ไม่สามารถโหลดข้อมูลได้ (Revit ส่งคืนค่าว่าง)",
-                                instance_count=inst_count
-                            )
+                        if fam_doc is None:
+                            status = "CORRUPT"
+                            msg = "ไม่สามารถโหลดข้อมูลได้ (Revit ส่งคืนค่าว่าง)"
                     except Exception as ex:
                         err_line = str(ex).split("\n")[0].strip()
-                        item = FamilyHealthItem(
-                            fam, "CORRUPT",
-                            "เปิดแก้ไขไม่ได้: {}".format(err_line),
-                            instance_count=inst_count
-                        )
+                        status = "CORRUPT"
+                        msg = "เปิดแก้ไขไม่ได้: {}".format(err_line)
                     finally:
                         if fam_doc is not None:
                             try:
@@ -439,58 +485,61 @@ class FamilyHealthForm(object):
                             except Exception:
                                 pass
 
-                self.all_items.append(item)
+                    # Fetch thumbnail safely for all loadable families (once per Family)
+                    thumb, png_bytes = get_family_thumbnail(self.doc, fam)
 
-            self._scan_index = end_idx
+                # Emit 1 row per Type (grouped under parent Family)
+                if fam_types:
+                    for sid, tname in fam_types:
+                        t_inst_count = sym_inst_map.get(get_id_value(sid), 0)
+                        self.all_items.append(
+                            FamilyHealthItem(
+                                fam, status, msg,
+                                instance_count=t_inst_count,
+                                thumbnail=thumb,
+                                png_bytes=png_bytes,
+                                type_name=tname,
+                                symbol_id=sid,
+                                family_total_instances=fam_total_inst
+                            )
+                        )
+                else:
+                    self.all_items.append(
+                        FamilyHealthItem(
+                            fam, status, msg,
+                            instance_count=fam_total_inst,
+                            thumbnail=thumb,
+                            png_bytes=png_bytes,
+                            type_name="-",
+                            symbol_id=None,
+                            family_total_instances=fam_total_inst
+                        )
+                    )
 
-            # Update Progress & live KPI/Grid after each batch
-            pct = int((self._scan_index * 100.0) / total) if total > 0 else 100
-            self.pb_scan.Value = pct
-            last_name = ""
-            if self.all_items:
-                last_name = self.all_items[-1].FamilyName
-            self.lbl_progress_status.Text = "กำลังตรวจสอบ ({}/{}): {}".format(
-                self._scan_index, total, last_name
+                # Refresh progress bar smoothly without pumping WinForms DoEvents
+                if idx % 5 == 0 or idx == total - 1:
+                    pct = int(((idx + 1) * 100.0) / total)
+                    self.pb_scan.Value = pct
+                    self.lbl_progress_status.Text = "กำลังตรวจสอบ ({}/{}): {}".format(
+                        idx + 1, total, fname
+                    )
+                    self._refresh_ui()
+
+            self._write_scan_log("DONE\tfam={}\trows={}".format(total, len(self.all_items)))
+            self.pb_scan.Value = 100
+            self.lbl_progress_status.Text = "การตรวจสอบเสร็จสมบูรณ์ {} Families ({} Types)".format(
+                total, len(self.all_items)
             )
             self.apply_filter()
 
-            # Schedule next batch or finish
-            if self.cancel_requested:
-                self._finish_scan(cancelled=True)
-            elif self._scan_index < total:
-                self._batch_timer.Start()
-            else:
-                self._finish_scan(cancelled=False)
-
         except Exception as e:
-            self._finish_scan(cancelled=False, error_msg=str(e))
-
-    def _finish_scan(self, cancelled=False, empty=False, error_msg=None):
-        try:
-            self._batch_timer.Stop()
-        except Exception:
-            pass
-
-        total = len(self._scan_families)
-        if empty:
-            self.lbl_progress_status.Text = "ไม่พบ Family ในโครงการนี้"
-            forms.alert("ไม่พบ Family ในโครงการนี้", title="Family Health")
-        elif error_msg:
-            self.lbl_progress_status.Text = "เกิดข้อผิดพลาดระหว่างสแกน"
-            forms.alert("เกิดข้อผิดพลาดระหว่างสแกน: {}".format(error_msg), title="Family Health Error")
-        elif cancelled:
-            self.lbl_progress_status.Text = "หยุดการสแกนแล้ว (ตรวจไปแล้ว {} / {} รายการ)".format(
-                len(self.all_items), total
-            )
-        else:
-            self.pb_scan.Value = 100
-            self.lbl_progress_status.Text = "การตรวจสอบเสร็จสมบูรณ์ ทั้งหมด {} รายการ".format(total)
-
-        self.is_scanning = False
-        self.cancel_requested = False
-        self.set_busy(False)
-        self.btn_cancel_scan.Visibility = WpfVisibility.Collapsed
-        self.apply_filter()
+            self._write_scan_log("ERROR\t{}".format(e))
+            forms.alert("เกิดข้อผิดพลาดระหว่างสแกน:\n{}".format(traceback.format_exc()), title="Family Health Error")
+        finally:
+            self.is_scanning = False
+            self.cancel_requested = False
+            self.set_busy(False)
+            self.btn_cancel_scan.Visibility = WpfVisibility.Collapsed
 
     # ------------------------------------------------------------------
     # Filtering & UI Rendering
@@ -538,40 +587,47 @@ class FamilyHealthForm(object):
     def apply_filter(self):
         query = self.txt_search.Text.strip().lower()
 
-        # Update KPI Summary
+        # Update KPI Summary (counted by unique Family ID so multi-type families are not double-counted)
+        seen_fams = {}
+        for item in self.all_items:
+            if item.IdVal not in seen_fams:
+                seen_fams[item.IdVal] = (item.Status, item.FamilyTotalInstances)
+
+        c_total_fam = len(seen_fams)
         c_corrupt = 0
         c_unused_corrupt = 0
         c_passed = 0
         c_skipped = 0
 
-        for item in self.all_items:
-            if item.Status == "CORRUPT":
+        for st, fam_inst in seen_fams.values():
+            if st == "CORRUPT":
                 c_corrupt += 1
-                if item.InstanceCount == 0:
+                if fam_inst == 0:
                     c_unused_corrupt += 1
-            elif item.Status == "PASS":
+            elif st == "PASS":
                 c_passed += 1
-            elif item.Status in ["IN_PLACE", "SYSTEM"]:
+            elif st in ["IN_PLACE", "SYSTEM"]:
                 c_skipped += 1
 
-        self.lbl_kpi_total.Text = str(len(self.all_items))
+        self.lbl_kpi_total.Text = str(c_total_fam)
         self.lbl_kpi_corrupt.Text = str(c_corrupt)
         self.lbl_kpi_passed.Text = str(c_passed)
         self.lbl_kpi_skipped.Text = str(c_skipped)
 
-        self.btn_filter_all.Content = "ทั้งหมด ({})".format(len(self.all_items))
+        self.btn_filter_all.Content = "ทั้งหมด ({})".format(c_total_fam)
         self.btn_filter_corrupt.Content = "❌ เสียหาย ({})".format(c_corrupt)
         self.btn_filter_unused_corrupt.Content = "🗑️ เสีย & ไม่ได้ใช้ ({})".format(c_unused_corrupt)
         self.btn_filter_passed.Content = "✅ สมบูรณ์ ({})".format(c_passed)
         self.btn_filter_skipped.Content = "⚠️ ข้าม ({})".format(c_skipped)
 
-        # Filter items
+        # Filter Type rows
         filtered = []
+        filtered_fams = set()
         for item in self.all_items:
             # 1. Status Filter
             if self.current_filter == "CORRUPT" and item.Status != "CORRUPT":
                 continue
-            elif self.current_filter == "UNUSED_CORRUPT" and not (item.Status == "CORRUPT" and item.InstanceCount == 0):
+            elif self.current_filter == "UNUSED_CORRUPT" and not (item.Status == "CORRUPT" and item.FamilyTotalInstances == 0):
                 continue
             elif self.current_filter == "PASSED" and item.Status != "PASS":
                 continue
@@ -582,6 +638,7 @@ class FamilyHealthForm(object):
             if query:
                 text_match = (
                     query in item.FamilyName.lower() or
+                    query in item.TypeName.lower() or
                     query in item.CategoryName.lower() or
                     query in item.IdStr.lower() or
                     query in item.Message.lower()
@@ -590,9 +647,17 @@ class FamilyHealthForm(object):
                     continue
 
             filtered.append(item)
+            filtered_fams.add(item.IdVal)
 
-        self.grid_families.ItemsSource = filtered
-        self.lbl_showing_count.Text = "แสดง {} / {} รายการ".format(len(filtered), len(self.all_items))
+        # Group rows by Family in DataGrid using ListCollectionView
+        clr_items = ClrList[object]()
+        for it in filtered:
+            clr_items.Add(it)
+        view = ListCollectionView(clr_items)
+        view.GroupDescriptions.Add(PropertyGroupDescription("FamilyGroupHeader"))
+
+        self.grid_families.ItemsSource = view
+        self.lbl_showing_count.Text = "แสดง {} Types ({} Families)".format(len(filtered), len(filtered_fams))
 
     # ------------------------------------------------------------------
     # Action: Select in Model
@@ -600,57 +665,56 @@ class FamilyHealthForm(object):
     def run_select_instances(self):
         selected_item = self.grid_families.SelectedItem
         if not selected_item:
-            forms.alert("กรุณาคลิกเลือก Family ในตารางที่ต้องการค้นหาในโมเดล", title="Select in Model")
+            forms.alert("กรุณาคลิกเลือกแถว Type ในตารางที่ต้องการค้นหาในโมเดล", title="Select in Model")
             return
 
-        def _action(ui_app):
-            try:
-                sym_ids = list(selected_item.Family.GetFamilySymbolIds())
-                if not sym_ids:
-                    forms.alert("Family นี้ไม่มี Symbol Type ในโครงการ", title="Select in Model")
-                    return
+        try:
+            if selected_item.SymbolId is not None:
+                target_sym_ids = [selected_item.SymbolId]
+                label = "{} : {}".format(selected_item.FamilyName, selected_item.TypeName)
+            else:
+                target_sym_ids = list(selected_item.Family.GetFamilySymbolIds())
+                label = selected_item.FamilyName
 
-                # Find instances
-                found_ids = []
-                collector = DB.FilteredElementCollector(self.doc).OfClass(DB.FamilyInstance).WhereElementIsNotElementType()
-                for inst in collector:
-                    if inst.GetTypeId() in sym_ids:
-                        found_ids.append(inst.Id)
+            if not target_sym_ids:
+                forms.alert("Family นี้ไม่มี Symbol Type ในโครงการ", title="Select in Model")
+                return
 
-                if not found_ids:
-                    forms.alert(
-                        "ไม่พบชิ้นงานของ Family '{}' ที่ถูกวางอยู่ในโมเดล\n(Instance Count = 0)".format(
-                            selected_item.FamilyName
-                        ),
-                        title="Select in Model"
-                    )
-                    return
+            found_ids = []
+            collector = DB.FilteredElementCollector(self.doc).OfClass(DB.FamilyInstance).WhereElementIsNotElementType()
+            for inst in collector:
+                if inst.GetTypeId() in target_sym_ids:
+                    found_ids.append(inst.Id)
 
-                # Select and Show in Revit
-                elem_list = ClrList[DB.ElementId](found_ids)
-                self.uidoc.Selection.SetElementIds(elem_list)
-                self.uidoc.ShowElements(found_ids[0])
-
+            if not found_ids:
                 forms.alert(
-                    "พบ {} ชิ้นงานในโมเดล!\nทำการเลือก (Select) และซูมไปยังชิ้นงานให้เรียบร้อยแล้ว".format(len(found_ids)),
+                    "ไม่พบชิ้นงานของ '{}' ที่ถูกวางอยู่ในโมเดล\n(Instance Count = 0)".format(label),
                     title="Select in Model"
                 )
-            except Exception as e:
-                forms.alert("เกิดข้อผิดพลาดในการเลือกชิ้นงาน: {}".format(e), title="Select in Model Error")
+                return
 
-        self.revit_handler.action = _action
-        self.revit_event.Raise()
+            elem_list = ClrList[DB.ElementId](found_ids)
+            self.uidoc.Selection.SetElementIds(elem_list)
+            self.uidoc.ShowElements(found_ids[0])
+            self.window.Close()
+        except Exception as e:
+            forms.alert("เกิดข้อผิดพลาดในการเลือกชิ้นงาน: {}".format(e), title="Select in Model Error")
 
     # ------------------------------------------------------------------
     # Action: Purge Unused Corrupt Families
     # ------------------------------------------------------------------
     def run_purge_corrupt(self):
-        # Targets: Corrupted families with 0 instances
-        # Check if user checked any rows, otherwise target all unused corrupt in the project
-        checked_items = [it for it in self.all_items if it.IsSelected and it.Status == "CORRUPT" and it.InstanceCount == 0]
-        if not checked_items:
-            checked_items = [it for it in self.all_items if it.Status == "CORRUPT" and it.InstanceCount == 0]
+        # Deduplicate by Family ID and require FamilyTotalInstances == 0
+        checked_fams = {}
+        for it in self.all_items:
+            if it.IsSelected and it.Status == "CORRUPT" and it.FamilyTotalInstances == 0:
+                checked_fams[it.IdVal] = it
+        if not checked_fams:
+            for it in self.all_items:
+                if it.Status == "CORRUPT" and it.FamilyTotalInstances == 0:
+                    checked_fams[it.IdVal] = it
 
+        checked_items = list(checked_fams.values())
         if not checked_items:
             forms.alert(
                 "ไม่พบ Family ที่เสียหายและ 'ไม่ได้ถูกใช้งาน' (Instance = 0) ในโครงการ\n\n"
@@ -661,47 +725,42 @@ class FamilyHealthForm(object):
             return
 
         msg = (
-            "พบ Family ที่เสียหายและไม่ได้ใช้งาน (Unused Corrupted) จำนวน {} รายการ\n\n"
+            "พบ Family ที่เสียหายและไม่ได้ใช้งาน (Unused Corrupted) จำนวน {} Families\n\n"
             "คุณต้องการลบ Family เหล่านี้ออกจากโครงการทันทีหรือไม่?\n"
             "(การลบนี้ปลอดภัยเนื่องจากไม่มีชิ้นงานวางอยู่ในโมเดล)".format(len(checked_items))
         )
         if not forms.alert(msg, title="ยืนยันการลบ Family", yes=True, no=True):
             return
 
-        def _action(ui_app):
-            try:
-                deleted_names = []
-                with revit.Transaction("P13 Purge Corrupt Families"):
-                    for it in checked_items:
-                        try:
-                            self.doc.Delete(it.Family.Id)
-                            deleted_names.append(it.FamilyName)
-                        except Exception as ex:
-                            LOGGER.warning("Could not delete family {}: {}".format(it.FamilyName, ex))
+        try:
+            deleted_names = []
+            with revit.Transaction("PyMole Purge Corrupt Families"):
+                for it in checked_items:
+                    try:
+                        self.doc.Delete(it.Family.Id)
+                        deleted_names.append(it.FamilyName)
+                    except Exception as ex:
+                        LOGGER.warning("Could not delete family {}: {}".format(it.FamilyName, ex))
 
-                forms.alert(
-                    "ลบ Family ที่เสียหายออกจากโครงการสำเร็จ {} รายการ!".format(len(deleted_names)),
-                    title="Purge Success"
-                )
-                # Re-run scan to update list
-                self.start_audit()
-            except Exception as e:
-                forms.alert("เกิดข้อผิดพลาดในการลบ Family: {}".format(e), title="Purge Error")
-
-        self.revit_handler.action = _action
-        self.revit_event.Raise()
+            forms.alert(
+                "ลบ Family ที่เสียหายออกจากโครงการสำเร็จ {} รายการ!".format(len(deleted_names)),
+                title="Purge Success"
+            )
+            self.start_audit()
+        except Exception as e:
+            forms.alert("เกิดข้อผิดพลาดในการลบ Family: {}".format(e), title="Purge Error")
 
     # ------------------------------------------------------------------
-    # Action: Export to CSV
+    # Action: Export to Excel (.xlsx with Embedded Images & Family Grouping) or CSV
     # ------------------------------------------------------------------
     def export_to_csv(self):
         if not self.all_items:
-            forms.alert("ยังไม่มีข้อมูลผลการตรวจสอบ กรุณากด 'เริ่มสแกนโครงการ' ก่อนส่งออก", title="Export CSV")
+            forms.alert("ยังไม่มีข้อมูลผลการตรวจสอบ กรุณากด 'เริ่มสแกนโครงการ' ก่อนส่งออก", title="Export Report")
             return
 
         sfd = SaveFileDialog()
-        sfd.Filter = "CSV UTF-8 (Comma delimited) (*.csv)|*.csv"
-        sfd.FileName = "Family_Health_Audit_Report.csv"
+        sfd.Filter = "Excel Workbook with Images (*.xlsx)|*.xlsx|CSV UTF-8 (No Images) (*.csv)|*.csv"
+        sfd.FileName = "Family_Health_Audit_Report.xlsx"
         sfd.Title = "บันทึกรายงานผลการตรวจสอบ Family"
 
         if sfd.ShowDialog() != DialogResult.OK:
@@ -709,38 +768,338 @@ class FamilyHealthForm(object):
 
         export_path = sfd.FileName
         try:
-            with codecs.open(export_path, "w", "utf-8-sig") as f:
-                writer = csv.writer(f)
-                writer.writerow([
-                    "Family Name",
-                    "Category",
-                    "Element ID",
-                    "Status",
-                    "Instance Count",
-                    "Message / Details"
-                ])
-                for it in self.all_items:
+            if export_path.lower().endswith(".csv"):
+                with codecs.open(export_path, "w", "utf-8-sig") as f:
+                    writer = csv.writer(f)
                     writer.writerow([
-                        it.FamilyName,
-                        it.CategoryName,
-                        it.IdStr,
-                        it.Status,
-                        it.InstanceCount,
-                        it.Message
+                        "Family Name",
+                        "Type",
+                        "Category",
+                        "Element ID",
+                        "Status",
+                        "Type Instances",
+                        "Family Total Instances",
+                        "Message / Details"
                     ])
+                    for it in self.all_items:
+                        writer.writerow([
+                            it.FamilyName,
+                            it.TypeName,
+                            it.CategoryName,
+                            it.IdStr,
+                            it.Status,
+                            it.InstanceCount,
+                            it.FamilyTotalInstances,
+                            it.Message
+                        ])
+            else:
+                export_items_to_xlsx(export_path, self.all_items)
 
             forms.alert(
-                "ส่งออกรายงานสำเร็จ {} รายการ!\nบันทึกที่:\n{}".format(len(self.all_items), export_path),
+                "ส่งออกรายงานสำเร็จ {} แถว!\nบันทึกที่:\n{}".format(len(self.all_items), export_path),
                 title="Export Completed"
             )
         except Exception as e:
-            forms.alert("ไม่สามารถบันทึกไฟล์ได้: {}".format(e), title="Export CSV Error")
+            forms.alert("ไม่สามารถบันทึกไฟล์ได้: {}\n{}".format(e, traceback.format_exc()), title="Export Error")
+
+
+def _col_letter(idx_1based):
+    """Convert 1-based column index to Excel column letters (1 -> A)."""
+    res = ""
+    n = idx_1based
+    while n > 0:
+        n, rem = divmod(n - 1, 26)
+        res = chr(65 + rem) + res
+    return res
+
+
+def _sanitize_xml_text(val):
+    """Strip invalid XML 1.0 control characters and escape XML entities."""
+    if val is None:
+        return ""
+    s = unicode(val) if sys.version_info[0] < 3 else str(val)
+    cleaned = re.sub(r"[\x00-\x08\x0B\x0C\x0E-\x1F]", "", s)
+    return xml_escape(cleaned)
+
+
+def export_items_to_xlsx(filepath, items):
+    """Write a native OpenXML .xlsx workbook with embedded PNG thumbnails in Column A."""
+    content_types_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Default Extension="png" ContentType="image/png"/>'
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+        '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>'
+        '</Types>'
+    )
+
+    root_rels_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+        '</Relationships>'
+    )
+
+    workbook_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<sheets><sheet name="Family Health" sheetId="1" r:id="rId1"/></sheets>'
+        '</workbook>'
+    )
+
+    workbook_rels_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+        '</Relationships>'
+    )
+
+    # Styles:
+    # 0=Default, 1=Header, 2=CORRUPT, 3=PASS, 4=IN_PLACE, 5=SYSTEM, 6=Normal cell, 7=Centered cell
+    styles_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<fonts count="6">'
+        '<font><sz val="11"/><name val="Segoe UI"/></font>'
+        '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Segoe UI"/></font>'
+        '<font><b/><sz val="10"/><color rgb="FFDC2626"/><name val="Segoe UI"/></font>'
+        '<font><b/><sz val="10"/><color rgb="FF16A34A"/><name val="Segoe UI"/></font>'
+        '<font><b/><sz val="10"/><color rgb="FFD97706"/><name val="Segoe UI"/></font>'
+        '<font><b/><sz val="10"/><color rgb="FF64748B"/><name val="Segoe UI"/></font>'
+        '</fonts>'
+        '<fills count="7">'
+        '<fill><patternFill patternType="none"/></fill>'
+        '<fill><patternFill patternType="gray125"/></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FF1B365D"/></patternFill></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFFEF2F2"/></patternFill></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFF0FDF4"/></patternFill></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFFFFBEB"/></patternFill></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/></patternFill></fill>'
+        '</fills>'
+        '<borders count="2">'
+        '<border><left/><right/><top/><bottom/><diagonal/></border>'
+        '<border>'
+        '<left style="thin"><color rgb="FFE2E8F0"/></left>'
+        '<right style="thin"><color rgb="FFE2E8F0"/></right>'
+        '<top style="thin"><color rgb="FFE2E8F0"/></top>'
+        '<bottom style="thin"><color rgb="FFE2E8F0"/></bottom>'
+        '<diagonal/></border>'
+        '</borders>'
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+        '<cellXfs count="8">'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+        '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+        '<xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+        '<xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+        '<xf numFmtId="0" fontId="5" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+        '</cellXfs>'
+        '</styleSheet>'
+    )
+
+    headers = ["Preview", "Status", "Family Name", "Type", "Category", "Element ID", "Instances", "Message / Details"]
+    status_style_map = {"CORRUPT": 2, "PASS": 3, "IN_PLACE": 4, "SYSTEM": 5}
+
+    row_xml_parts = []
+    # Header row
+    header_cells = []
+    for c_idx, h in enumerate(headers, start=1):
+        ref = "{}{}".format(_col_letter(c_idx), 1)
+        header_cells.append('<c r="{}" s="1" t="inlineStr"><is><t>{}</t></is></c>'.format(ref, _sanitize_xml_text(h)))
+    row_xml_parts.append('<row r="1" ht="28" customHeight="1">{}</row>'.format("".join(header_cells)))
+
+    # Group contiguous rows belonging to the same Family (IdVal)
+    groups = []
+    for it in items:
+        if groups and groups[-1][0].IdVal == it.IdVal:
+            groups[-1].append(it)
+        else:
+            groups.append([it])
+
+    drawing_anchors = []
+    drawing_rels = []
+    media_files = []
+    merge_refs = []
+    img_counter = 0
+    current_excel_row = 2
+
+    for grp in groups:
+        start_row = current_excel_row
+        n_rows = len(grp)
+        end_row = start_row + n_rows - 1
+        first_it = grp[0]
+        st_style = status_style_map.get(first_it.Status, 5)
+        has_img = bool(getattr(first_it, "ThumbnailPngBytes", None))
+
+        # Distribute row height across group so merged image cell is at least 145pt tall
+        if has_img:
+            per_row_ht = max(26, int((145 + n_rows - 1) // n_rows))
+        else:
+            per_row_ht = 26
+
+        for offset, it in enumerate(grp):
+            r = start_row + offset
+            t_str = getattr(it, "TypeName", "-") or "-"
+            is_first = (offset == 0)
+
+            if is_first:
+                c_preview = '<c r="A{r}" s="7"/>'.format(r=r) if has_img else '<c r="A{r}" s="7" t="inlineStr"><is><t>2D / N/A</t></is></c>'.format(r=r)
+                c_status = '<c r="B{r}" s="{s}" t="inlineStr"><is><t>{v}</t></is></c>'.format(
+                    r=r, s=st_style, v=_sanitize_xml_text(it.Status)
+                )
+                c_name = '<c r="C{r}" s="6" t="inlineStr"><is><t>{v}</t></is></c>'.format(
+                    r=r, v=_sanitize_xml_text(it.FamilyName)
+                )
+                c_cat = '<c r="E{r}" s="6" t="inlineStr"><is><t>{v}</t></is></c>'.format(
+                    r=r, v=_sanitize_xml_text(it.CategoryName)
+                )
+                c_id = '<c r="F{r}" s="7"><v>{v}</v></c>'.format(r=r, v=int(it.IdVal))
+                c_msg = '<c r="H{r}" s="6" t="inlineStr"><is><t>{v}</t></is></c>'.format(
+                    r=r, v=_sanitize_xml_text(it.Message)
+                )
+            else:
+                # Subsequent rows inside merged Family block carry matching borders/styles
+                c_preview = '<c r="A{r}" s="7"/>'.format(r=r)
+                c_status = '<c r="B{r}" s="{s}"/>'.format(r=r, s=st_style)
+                c_name = '<c r="C{r}" s="6"/>'.format(r=r)
+                c_cat = '<c r="E{r}" s="6"/>'.format(r=r)
+                c_id = '<c r="F{r}" s="7"/>'.format(r=r)
+                c_msg = '<c r="H{r}" s="6"/>'.format(r=r)
+
+            # Type (Col D) & Type Instances (Col G) are ALWAYS per-row (never merged)
+            c_type = '<c r="D{r}" s="6" t="inlineStr"><is><t>{v}</t></is></c>'.format(
+                r=r, v=_sanitize_xml_text(t_str)
+            )
+            c_inst = '<c r="G{r}" s="7"><v>{v}</v></c>'.format(r=r, v=int(it.InstanceCount))
+
+            row_xml_parts.append(
+                '<row r="{r}" ht="{ht}" customHeight="1">{cells}</row>'.format(
+                    r=r,
+                    ht=per_row_ht,
+                    cells="".join([c_preview, c_status, c_name, c_type, c_cat, c_id, c_inst, c_msg])
+                )
+            )
+
+        # Merge Family-level columns when Family has multiple Types
+        if n_rows > 1:
+            for col_let in ("A", "B", "C", "E", "F", "H"):
+                merge_refs.append('<mergeCell ref="{c}{s}:{c}{e}"/>'.format(c=col_let, s=start_row, e=end_row))
+
+        # Place 1 large preview image per Family inside its merged Column A block
+        if has_img:
+            img_counter += 1
+            rid = "rId{}".format(img_counter)
+            img_name = "image{}.png".format(img_counter)
+            media_files.append(("xl/media/" + img_name, first_it.ThumbnailPngBytes))
+            drawing_rels.append(
+                '<Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/{img}"/>'.format(
+                    rid=rid, img=img_name
+                )
+            )
+            row_0based = start_row - 1
+            drawing_anchors.append(
+                '<xdr:oneCellAnchor>'
+                '<xdr:from><xdr:col>0</xdr:col><xdr:colOff>76200</xdr:colOff>'
+                '<xdr:row>{row0}</xdr:row><xdr:rowOff>76200</xdr:rowOff></xdr:from>'
+                '<xdr:ext cx="1619250" cy="1619250"/>'
+                '<xdr:pic>'
+                '<xdr:nvPicPr>'
+                '<xdr:cNvPr id="{pid}" name="FamImg{pid}"/>'
+                '<xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr>'
+                '</xdr:nvPicPr>'
+                '<xdr:blipFill>'
+                '<a:blip r:embed="{rid}"/>'
+                '<a:stretch><a:fillRect/></a:stretch>'
+                '</xdr:blipFill>'
+                '<xdr:spPr>'
+                '<a:xfrm><a:off x="0" y="0"/><a:ext cx="1619250" cy="1619250"/></a:xfrm>'
+                '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+                '</xdr:spPr>'
+                '</xdr:pic>'
+                '<xdr:clientData/>'
+                '</xdr:oneCellAnchor>'.format(row0=row_0based, pid=img_counter, rid=rid)
+            )
+
+        current_excel_row = end_row + 1
+
+    merge_cells_xml = ""
+    if merge_refs:
+        merge_cells_xml = '<mergeCells count="{cnt}">{refs}</mergeCells>'.format(
+            cnt=len(merge_refs), refs="".join(merge_refs)
+        )
+
+    sheet1_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<sheetViews><sheetView workbookViewId="0">'
+        '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+        '</sheetView></sheetViews>'
+        '<sheetFormatPr defaultRowHeight="18"/>'
+        '<cols>'
+        '<col min="1" max="1" width="26" customWidth="1"/>'
+        '<col min="2" max="2" width="14" customWidth="1"/>'
+        '<col min="3" max="3" width="34" customWidth="1"/>'
+        '<col min="4" max="4" width="32" customWidth="1"/>'
+        '<col min="5" max="5" width="22" customWidth="1"/>'
+        '<col min="6" max="6" width="13" customWidth="1"/>'
+        '<col min="7" max="7" width="13" customWidth="1"/>'
+        '<col min="8" max="8" width="52" customWidth="1"/>'
+        '</cols>'
+        '<sheetData>{rows}</sheetData>'
+        '<autoFilter ref="A1:H{last_row}"/>'
+        '{merge_cells}'
+        '<drawing r:id="rId1"/>'
+        '</worksheet>'
+    ).format(rows="".join(row_xml_parts), last_row=max(1, len(items) + 1), merge_cells=merge_cells_xml)
+
+    sheet1_rels_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>'
+        '</Relationships>'
+    )
+
+    drawing1_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
+        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '{anchors}'
+        '</xdr:wsDr>'
+    ).format(anchors="".join(drawing_anchors))
+
+    drawing1_rels_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '{rels}'
+        '</Relationships>'
+    ).format(rels="".join(drawing_rels))
+
+    with zipfile.ZipFile(filepath, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("[Content_Types].xml", content_types_xml.encode("utf-8"))
+        zf.writestr("_rels/.rels", root_rels_xml.encode("utf-8"))
+        zf.writestr("xl/workbook.xml", workbook_xml.encode("utf-8"))
+        zf.writestr("xl/_rels/workbook.xml.rels", workbook_rels_xml.encode("utf-8"))
+        zf.writestr("xl/styles.xml", styles_xml.encode("utf-8"))
+        zf.writestr("xl/worksheets/sheet1.xml", sheet1_xml.encode("utf-8"))
+        zf.writestr("xl/worksheets/_rels/sheet1.xml.rels", sheet1_rels_xml.encode("utf-8"))
+        zf.writestr("xl/drawings/drawing1.xml", drawing1_xml.encode("utf-8"))
+        zf.writestr("xl/drawings/_rels/drawing1.xml.rels", drawing1_rels_xml.encode("utf-8"))
+        for media_path, png_data in media_files:
+            zf.writestr(media_path, png_data)
 
 # ----------------------------------------------------------------------
 # Main Entry Point
 # ----------------------------------------------------------------------
-OPEN_FORMS = []
-
 def main():
     if not doc:
         forms.alert("ไม่พบไฟล์เอกสาร Revit ที่เปิดใช้งานอยู่", title="Family Health", exitscript=True)
@@ -759,16 +1118,7 @@ def main():
         forms.alert("ไม่พบไฟล์ ui.xaml สำหรับแสดงผล", title="Family Health Error", exitscript=True)
         return
 
-    # If already open, bring to front
-    for f in OPEN_FORMS:
-        try:
-            f.window.Activate()
-            return
-        except Exception:
-            pass
-
     form = FamilyHealthForm(doc, uidoc, xaml_path)
-    OPEN_FORMS.append(form)
     form.show()
 
 if __name__ == "__main__":
